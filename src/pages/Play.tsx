@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 import { GAMES } from '../../shared/catalog.ts';
-import { BADGES } from '../../shared/catalog.ts';
 import type { GameId, LessonDetail, Reward } from '../../shared/types.ts';
 import { loadGame } from '../games/index.ts';
 import type { GameModule } from '../games/types.ts';
@@ -37,8 +36,7 @@ export default function Play() {
       {bad ? <div className="game-screen"><ErrorBox message={bad} onRetry={error ? reload : undefined} /></div> : !l || !mod ? <Loading /> : end ? <div className="game-screen">
         {end.won && <Confetti />}<Ro mood={end.won ? 'cheer' : 'sad'} skin={me.skin} size={150} /><h2 style={{ fontSize: '2.2rem' }}>{end.won ? 'Hoàn thành nhiệm vụ!' : 'Chưa tới đích, thử lại nhé'}</h2>
         <Stars n={end.stars} size={44} /><p style={{ fontSize: '1.15rem', color: 'var(--on-deep)' }}><b>{end.score}</b> điểm{end.saved?.isBest ? ', kỷ lục mới của em' : ''}</p>
-        {end.lines.map((x) => <p key={x}>{x}</p>)}{end.saved && end.saved.reward.stars > 0 && <p className="tag warn">+{end.saved.reward.stars} sao, +{end.saved.reward.coins} mảnh sao</p>}
-        {end.saved?.reward.newBadges.map((b) => <p key={b} className="tag ok">Huy hiệu mới: {BADGES[b]?.name}</p>)}
+        {end.lines.map((x) => <p key={x}>{x}</p>)}{end.saved && end.saved.reward.stars > 0 && <p className="tag warn">+{end.saved.reward.stars} sao, +{end.saved.reward.coins} gem</p>}
         {end.error && <ErrorBox message={'Chưa lưu được điểm. ' + end.error} onRetry={() => void save(end)} />}
         <div className="actions"><button className="btn" onClick={start}>Chơi lại</button><Link className="btn quiet" to={`/bai/${id}`}>Về bài học</Link></div>
       </div> : round === 0 ? <div className="game-screen"><Ro mood="hi" skin={me.skin} size={150} /><h2 style={{ fontSize: '2.2rem' }}>{GAMES[g].name}</h2>{mod.how.map((x) => <p key={x}>{x}</p>)}{info!.plays > 0 && <p>Điểm cao nhất của em: {info!.best}</p>}<div className="actions"><button className="btn" onClick={start} autoFocus>Bắt đầu chơi</button></div></div>

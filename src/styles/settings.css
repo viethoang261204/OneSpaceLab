@@ -1,6 +1,6 @@
 .st-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 26px; align-items: start; } .st-side { display: grid; gap: 20px; }
 .st-me { display: grid; justify-items: center; gap: 12px; text-align: center; } .st-me > p { color: var(--ink-2); font-size: .95rem; }
-.st-face { width: 148px; height: 148px; display: grid; place-items: center; border: 10px solid var(--ring); border-radius: 50%; background: var(--deep); color: var(--on-deep); } .st-face b { font: 600 3.6rem/1 var(--display); padding-top: .12em; }
+.st-face { width: 148px; height: 148px; display: grid; place-items: center; border: 10px solid var(--ring); border-radius: 50%; background: var(--deep); color: var(--on-deep); } .st-face { overflow: hidden; } .st-face b { font: 600 3.6rem/1 var(--display); padding-top: .12em; }
 .st-me dl { width: 100%; } .st-me dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 2px solid var(--ice); } .st-me dt { color: var(--ink-2); } .st-me dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 .st-sound { display: flex; align-items: center; justify-content: space-between; gap: 20px; cursor: pointer; } .st-sound span { display: grid; gap: 2px; } .st-sound b { font-weight: 600; } .st-sound small { color: var(--ink-2); font-size: .92rem; }
 .st-out { justify-self: start; }

@@ -79,8 +79,16 @@ export interface LessonContent {
 export interface Me {
   id: number; username: string; name: string; role: Role;
   className: string | null; stars: number; coins: number; streak: number;
-  skin: string; ownedSkins: string[]; mustChangePassword: boolean;
+  skin: string; // màu Rô trong trò chơi, theo tên lửa đang dùng
+  look: Look; owned: string[]; // owned: mã món đã mua, không kể món có sẵn
+  mustChangePassword: boolean;
 }
+export type Slot = 'do' | 'tau' | 'lua' | 'vong' | 'ban' | 'canh';
+/** Nhân vật của em: trang phục, tên lửa, đuôi lửa, đồ bay quanh tàu, bạn đồng hành, bối cảnh. gender null = chưa chọn. */
+export interface Look { gender: 'nam' | 'nu' | null; do: string; tau: string; lua: string; vong: string | null; ban: string | null; canh: string }
+/** Số liệu để xét điều kiện mua món hiếm. */
+export type Feats = Record<'lessons' | 'boss' | 'perfect', number>;
+export interface Certificate { course: number; courseName: string; kind: 'cat-canh' | 'nua-chang' | 've-dich'; need: number; done: number; at: string | null; score: number | null }
 /** Một khóa học, tính riêng cho người đang xem. */
 export interface CourseSummary { id: number; name: string; blurb: string; open: boolean; lessons: number; openLessons: number; done: number; score: number | null }
 /** Luật mở khóa. Ưu tiên: học sinh > lớp > mặc định (chỉ Khóa 1 mở sẵn). */
@@ -119,7 +127,7 @@ export interface QuizState {
   answered: Record<string, { value: AnswerValue; result: AnswerResult }>;
   finished: boolean; score: number | null;
 }
-export interface Reward { stars: number; coins: number; newBadges: string[] }
+export interface Reward { stars: number; coins: number; newCerts: Certificate[] }
 
 export interface FeedbackMessage { author: string; role: Role; text: string; at: string }
 export interface FeedbackTicket {
@@ -127,7 +135,7 @@ export interface FeedbackTicket {
   topic: 'bai-hoc' | 'cham-diem' | 'loi-ky-thuat' | 'gop-y'; title: string;
   status: 'moi' | 'dang-xu-ly' | 'da-xong'; createdAt: string; messages: FeedbackMessage[];
 }
-export interface LeaderRow { id: number; name: string; className: string | null; stars: number; skin: string; me: boolean }
+export interface LeaderRow { id: number; name: string; className: string | null; stars: number; look: Look; me: boolean }
 export interface ClassInfo { id: number; name: string; teacherId: number | null; teacherName: string | null; students: number }
 export interface GradebookCell { score: number | null; quiz: number | null; th1: number | null; th2: number | null; pending: number }
 export interface GradebookRow { id: number; name: string; username: string; stars: number; lastActive: string | null; lessons: Record<number, GradebookCell> }

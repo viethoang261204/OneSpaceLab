@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Lock, TrendingUp } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import type { CourseSummary } from '../../shared/types.ts';
 import { useApi } from '../lib/api.ts';
 import { useMe } from '../lib/session.tsx';
@@ -9,7 +9,7 @@ import '../styles/courses.css';
 /** Trang chọn khóa học, nơi học sinh tới ngay sau khi đăng nhập. */
 export default function Courses() {
   const me = useMe(), { data, error, reload } = useApi<CourseSummary[]>('/courses'), staff = me.role !== 'student';
-  return <div className="page kh"><header className="page-head"><div><h1>{staff ? 'Khóa học' : `Chào ${me.name.trim().split(/\s+/).at(-1)}! Hôm nay em bay khóa nào?`}</h1><p>{staff ? 'Mọi khóa đều mở với thầy cô.' : 'Chọn một khóa để mở bản đồ bay.'}</p></div>{staff && <Link className="btn quiet" to="/giang-vien?muc=khoa-hoc">Mở khóa cho lớp</Link>}{!staff && <Link className="btn quiet" to="/tien-do"><TrendingUp size={20} aria-hidden />Tiến độ của em</Link>}</header>
+  return <div className="page kh"><header className="page-head"><div><h1>{staff ? 'Khóa học' : `Chào ${me.name.trim().split(/\s+/).at(-1)}! Hôm nay em bay khóa nào?`}</h1><p>{staff ? 'Mọi khóa đều mở với thầy cô.' : 'Chọn một khóa để mở bản đồ bay.'}</p></div>{staff && <Link className="btn quiet" to="/giang-vien?muc=khoa-hoc">Mở khóa cho lớp</Link>}</header>
     {!data ? error ? <ErrorBox message={error} onRetry={reload} /> : <Loading label="Đang tải khóa học" />
       : <ul className="kh-list">{data.map((c) => <Card key={c.id} c={c} staff={staff} />)}</ul>}</div>;
 }

@@ -5,47 +5,18 @@ import { ChevronLeft, ChevronRight, Clock, Flame, Lock, LocateFixed, Star } from
 import type { CourseSummary, LessonDetail, LessonSummary, Me } from '../../shared/types.ts';
 import { useApi } from '../lib/api.ts';
 import { useMe } from '../lib/session.tsx';
+import { left, nextStep, PARTS, started } from '../lib/next.ts';
 import { sfx } from '../lib/sound.ts';
 import { ErrorBox, Loading, Port } from '../ui/kit.tsx';
 import { Planet } from '../ui/Planet.tsx';
+import { Gem, Ship } from '../ui/Hero.tsx';
 import { Ro } from '../ui/Ro.tsx';
 import '../styles/map.css';
 
-const LOW = 60;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smooth = (x: number) => { const v = clamp(x, 0, 1); return v * v * (3 - 2 * v); };
 
-/* ---------- Việc nên làm tiếp ---------- */
-interface Next { lesson?: LessonSummary; text: string; to?: string; cta?: string }
-const PARTS = [['quizScore', 'ôn tập', 'on-tap'], ['th1', 'thực hành 1', 'thuc-hanh/1'], ['th2', 'thực hành 2', 'thuc-hanh/2']] as const;
-const started = (l: LessonSummary) => PARTS.some(([k]) => l[k] != null);
-function nextStep(ls: LessonSummary[], staff: boolean, now: number): Next {
-  const open = ls.filter((l) => l.open);
-  if (staff) return { lesson: open[0], text: 'Mọi bài đều mở với thầy cô. Chọn một hành tinh để xem bài như học sinh.' };
-  const doing = open.find((l) => started(l) && !l.done);
-  if (doing) {
-    const left = PARTS.filter(([k]) => doing[k] == null);
-    return { lesson: doing, text: `Em đang làm dở bài ${doing.id}, còn ${left.map((p) => p[1]).join(' và ')}.`, to: `/bai/${doing.id}/${left[0][2]}`, cta: `Làm tiếp bài ${doing.id}` };
-  }
-  const low = open.filter((l) => l.done && l.score! < LOW).sort((a, b) => a.score! - b.score!)[0];
-  if (low) {
-    const worst = [...PARTS].sort((a, b) => low[a[0]]! - low[b[0]]!)[0];
-    return { lesson: low, text: `Bài ${low.id} mới được ${low.score} điểm. Em thử làm lại phần ${worst[1]} để kéo điểm lên nhé.`, to: `/bai/${low.id}/${worst[2]}`, cta: `Làm lại ${worst[1]}` };
-  }
-  const fresh = open.find((l) => !l.done);
-  if (fresh) return { lesson: fresh, text: `Chặng tiếp theo là bài ${fresh.id}: ${fresh.title}.`, to: `/bai/${fresh.id}`, cta: `Bắt đầu bài ${fresh.id}` };
-  const soon = ls.filter((l) => !l.open && l.opensAt).sort((a, b) => a.opensAt!.localeCompare(b.opensAt!))[0];
-  const wait = soon ? ` Bài ${soon.id} mở sau ${left(soon.opensAt!, now)}.` : '';
-  if (open.length) return { lesson: open.at(-1), text: `Em đã xong mọi bài đang mở, giỏi quá!${wait}`, to: '/tien-do', cta: 'Xem tiến độ' };
-  return { text: soon ? `Tàu đang chờ lệnh cất cánh.${wait}` : 'Chưa có bài nào mở. Em đợi thầy cô mở bài đầu tiên nhé.' };
-}
-/** Thời gian còn lại, đọc được ngay: "2 ngày 5 giờ", "3 giờ 20 phút", "12 phút". */
-function left(at: string, now: number) {
-  const m = Math.max(1, Math.ceil((new Date(at).getTime() - now) / 60000)), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24;
-  if (d) return `${d} ngày${h ? ` ${h} giờ` : ''}`;
-  return h ? `${h} giờ${m % 60 ? ` ${m % 60} phút` : ''}` : `${m} phút`;
-}
 const when = (at: string) => { const d = new Date(at); return `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}, ${d.toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' }).toLowerCase()}`; };
 
 /* ---------- Hình học đường bay: nút 0 là bệ phóng, nút i là bài thứ i ---------- */
@@ -91,6 +62,9 @@ const LAYERS = ([[70, 1.1, '#7f97c9', .06, 0], [30, 1.9, '#c9dcfa', .16, 0], [7,
   return { k, bg: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${TILE}' height='${TILE}' fill='${c}'>${dots}</svg>`)}")` };
 });
 
+/** Sao nhấp nháy: [trái %, trên %, cỡ]. Chỉ đổi opacity và transform để máy yếu vẫn nhẹ. */
+const TWINKLE = [[9, 34, 16], [22, 78, 12], [36, 28, 13], [47, 88, 17], [58, 40, 12], [69, 82, 14], [81, 24, 18], [92, 56, 13]] as const;
+
 export default function FlightMap() {
   const me = useMe(), { course } = useParams(), courses = useApi<CourseSummary[]>('/courses'), all = useApi<LessonSummary[]>('/lessons');
   const { reload } = all, error = all.error ?? courses.error, info = courses.data?.find((c) => c.id === Number(course)), data = useMemo(() => all.data?.filter((l) => l.course === Number(course)), [all.data, course]);
@@ -135,13 +109,22 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
     const l = along(g, clamp(lit.current, 0, n)), c = clip.current!;
     if (g.vert) { c.setAttribute('y', String(l.y)); c.setAttribute('height', String(g.h - l.y)); c.setAttribute('width', String(g.w)); } else { c.setAttribute('y', '0'); c.setAttribute('height', String(g.h)); c.setAttribute('width', String(l.x)); }
   }, [n]);
-  const stopGlide = () => cancelAnimationFrame(glideRaf.current);
-  const aim = useRef(0);
-  const glide = useCallback((to: number) => {
-    const el = view.current!, k = geo!.vert ? 'scrollTop' : 'scrollLeft'; aim.current = clamp(to, 0, geo!.vert ? geo!.h - el.clientHeight : geo!.w - el.clientWidth);
-    stopGlide(); if (calm()) { el[k] = aim.current; return; }
-    let pos = el[k], last = performance.now();
-    const step = (ts: number) => { const dt = clamp(ts - last, 0, 50); last = ts; pos += (aim.current - pos) * (1 - Math.exp(-dt / 130)); const end = Math.abs(aim.current - pos) < .6; el[k] = end ? aim.current : pos; if (!end) glideRaf.current = requestAnimationFrame(step); };
+  /* Mọi chuyển động của bản đồ dùng chung một lò xo không nảy. Nó giữ cả vị trí lẫn vận tốc, nên đổi đích
+     giữa chừng (kéo, thả, cuộn, bấm nút) không bao giờ bị khựng hay vọt. */
+  const drag = useRef<{ x: number; s: number; moved: boolean } | null>(null), dragged = useRef(false);
+  const cam = useRef({ pos: 0, v: 0, aim: 0, w: 9, on: false });
+  const stopGlide = () => { cancelAnimationFrame(glideRaf.current); cam.current.on = false; cam.current.v = 0; };
+  /** w: độ nhanh (1/giây). 9 khi bấm nút hay cuộn, 45 khi bám theo chuột, 3.2 khi trôi theo đà. */
+  const glide = useCallback((to: number, w = 9) => {
+    const el = view.current!, k = geo!.vert ? 'scrollTop' : 'scrollLeft', max = geo!.vert ? geo!.h - el.clientHeight : geo!.w - el.clientWidth, c = cam.current;
+    c.aim = clamp(to, 0, max); c.w = w / 1000; if (calm()) { stopGlide(); el[k] = c.aim; return; } if (c.on) return;
+    c.on = true; c.pos = el[k]; let last = performance.now();
+    const step = (ts: number) => {
+      const dt = clamp(ts - last, 0, 50), off = c.pos - c.aim, b = c.v + c.w * off, e = Math.exp(-c.w * dt); last = ts;
+      c.pos = c.aim + (off + b * dt) * e; c.v = (c.v - c.w * b * dt) * e; if (c.pos < 0 || c.pos > max) { c.pos = clamp(c.pos, 0, max); c.v = 0; }
+      const end = !drag.current?.moved && Math.abs(c.aim - c.pos) < .4 && Math.abs(c.v) < .01; el[k] = end ? c.aim : c.pos;
+      if (end) { c.on = false; c.v = 0; } else glideRaf.current = requestAnimationFrame(step);
+    };
     glideRaf.current = requestAnimationFrame(step);
   }, [geo]);
   const centre = useCallback((i: number) => { const p = geo!.nodes[i], el = view.current!; return geo!.vert ? p.y - el.clientHeight * .52 : p.x - el.clientWidth * .46; }, [geo]);
@@ -173,20 +156,20 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
   /* Cuộn chuột dọc thành bay ngang */
   useEffect(() => {
     const el = view.current!; if (!geo || geo.vert) return; let until = 0;
-    const f = (e: WheelEvent) => { if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { stopGlide(); return; } e.preventDefault(); const t = performance.now(), base = t < until ? aim.current : el.scrollLeft; until = t + 400; glide(base + e.deltaY * (e.deltaMode ? 32 : 1.3)); };
+    const f = (e: WheelEvent) => { if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { stopGlide(); return; } e.preventDefault(); const t = performance.now(), base = t < until && cam.current.on ? cam.current.aim : el.scrollLeft; until = t + 400; glide(base + e.deltaY * (e.deltaMode ? 32 : 1.3)); };
     el.addEventListener('wheel', f, { passive: false }); return () => el.removeEventListener('wheel', f);
   }, [geo, glide]);
 
   /* Kéo bằng chuột; ngón tay dùng cuộn sẵn có của máy */
-  const drag = useRef<{ x: number; s: number; moved: boolean; v: number; t: number } | null>(null), dragged = useRef(false);
   const pos = (e: PE) => geo?.vert ? e.clientY : e.clientX;
-  const down = (e: PE) => { stopGlide(); dragged.current = false; if (e.pointerType !== 'mouse' || e.button || !geo) return; drag.current = { x: pos(e), s: geo.vert ? view.current!.scrollTop : view.current!.scrollLeft, moved: false, v: 0, t: e.timeStamp }; };
+  const down = (e: PE) => { stopGlide(); dragged.current = false; if (e.pointerType !== 'mouse' || e.button || !geo) return; drag.current = { x: pos(e), s: 0, moved: false }; };
   const move = (e: PE) => {
-    const d = drag.current, el = view.current!; if (!d) return; const dx = pos(e) - d.x; if (!d.moved && Math.abs(dx) < 6) return;
-    if (!d.moved) { d.moved = dragged.current = true; el.setPointerCapture(e.pointerId); el.classList.add('drag'); }
-    const k = geo!.vert ? 'scrollTop' : 'scrollLeft', old = el[k]; el[k] = d.s - dx; d.v = d.v * .6 + (el[k] - old) / Math.max(1, e.timeStamp - d.t) * .4; d.t = e.timeStamp;
+    const d = drag.current, el = view.current!; if (!d) return; if (!d.moved && Math.abs(pos(e) - d.x) < 5) return;
+    // Tính lại gốc ngay lúc bắt đầu kéo để bản đồ không giật mấy pixel đầu.
+    if (!d.moved) { d.moved = dragged.current = true; d.x = pos(e); d.s = geo!.vert ? el.scrollTop : el.scrollLeft; el.setPointerCapture(e.pointerId); el.classList.add('drag'); }
+    glide(d.s - (pos(e) - d.x), 45);
   };
-  const up = (e: PE) => { const d = drag.current, el = view.current!; drag.current = null; if (!d?.moved) return; el.classList.remove('drag'); if (e.timeStamp - d.t < 80) glide((geo!.vert ? el.scrollTop : el.scrollLeft) + d.v * 260); };
+  const up = () => { const d = drag.current, c = cam.current; drag.current = null; if (!d?.moved) return; view.current!.classList.remove('drag'); const v = c.v = clamp(c.v, -4, 4); glide(c.pos + v / .0032, 3.2); }; // trôi tiếp đúng tốc độ đang kéo
 
   const pick = (i: number) => {
     if (dragged.current) { dragged.current = false; return; } sfx('tap'); glide(centre(i));
@@ -209,12 +192,15 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
       {LAYERS.slice(0, 2).map((l) => <i key={l.k} data-k={l.k} style={{ backgroundImage: l.bg }} />)}
       <svg className="mp-far" data-k=".34" data-free="1" width="3600" height="2400"><g fill="#0a1a3c"><circle cx="1180" cy="760" r="330" /><circle cx="260" cy="1500" r="230" /><circle cx="2350" cy="120" r="270" /></g><g fill="none" stroke="#0a1a3c" strokeWidth="26"><circle cx="1180" cy="760" r="400" /><circle cx="260" cy="1500" r="290" /></g></svg>
       <i data-k={LAYERS[2].k} style={{ backgroundImage: LAYERS[2].bg }} />
+      {TWINKLE.map(([x, y, r], i) => <svg key={i} className="mp-tw" style={{ left: x + '%', top: y + '%', animationDelay: -i * .9 + 's', animationDuration: 3.4 + i % 3 + 's' }} width={r} height={r} viewBox="-12 -12 24 24"><path d="M0-12 3-3 12 0 3 3 0 12-3 3-12 0-3-3Z" fill={i % 3 ? '#fff' : '#FFD36E'} /></svg>)}
+      <b className="mp-shoot" /><b className="mp-shoot two" />
+      <svg className="mp-sat" width="74" height="40" viewBox="0 0 74 40"><path d="M2 10h22v20H2ZM50 10h22v20H50Z" fill="#3f63b0" /><path d="M13 10v20M2 20h22M61 10v20M50 20h22M24 20h26" stroke="#9db7ec" strokeWidth="2" /><rect x="28" y="9" width="18" height="22" rx="5" fill="#bfebf5" /><path d="M37 9V2" stroke="#bfebf5" strokeWidth="2.5" /><circle cx="37" cy="2.5" r="2.5" fill="#F5A08D" /></svg>
     </div>
     <header className="mp-top">
       <div><Link className="mp-course" to="/"><ChevronLeft size={20} aria-hidden />{course.name}<span className="sr">, đổi khóa</span></Link><h1>{staff ? 'Xin chào' : 'Chào'} {me.name.trim().split(/\s+/).at(-1)}!</h1></div>
       {!staff && <ul className="mp-stats">
         <li><Star size={22} fill="#FFD36E" color="#FFD36E" aria-hidden /><b>{me.stars}</b> sao</li>
-        <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M13 1 21 9 16 23 4 17 3 7Z" fill="#45D0E8" /><path d="M13 1 11 12 3 7Z" fill="#BFEBF5" /><path d="M11 12 21 9 16 23Z" fill="#1F9DB6" /></svg><b>{me.coins}</b> mảnh sao</li>
+        <li><Link to="/nhan-vat"><Gem size={22} /><b>{me.coins}</b> gem</Link></li>
         <li><Flame size={22} fill={me.streak ? '#F5A08D' : 'none'} color="#F5A08D" aria-hidden /><b>{me.streak}</b> ngày liền</li>
       </ul>}
       <div className="mp-next"><p>{next.text}</p>{next.to && <Link className="btn" to={next.to}>{next.cta}</Link>}</div>
@@ -228,11 +214,11 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
             <path d={d} className="ahead" /><path d={d} className="lit" clipPath="url(#mp-lit)" />
           </svg>
           <ol aria-label="Các bài học">{lessons.map((l, i) => { const p = geo.nodes[i + 1]; return <li key={l.id} style={{ left: p.x, top: p.y }} className={geo.vert ? (p.x < geo.w / 2 ? 'lab-r' : 'lab-l') : ''}>
-            <button ref={(b) => { btns.current[i] = b; }} className={'mp-planet' + (l.open ? '' : ' locked')} onClick={() => pick(i + 1)} aria-haspopup="dialog">
-              <Orbit l={l} staff={staff} /><Planet id={l.id} size={geo.size} locked={!l.open} /><span className="mp-no"><span className="sr">Bài </span>{l.id}</span>
+            <button ref={(b) => { btns.current[i] = b; }} className={'mp-planet' + (l.open ? '' : ' locked') + (i + 1 === home ? ' now' : '')} style={{ '--i': i } as CSSProperties} onClick={() => pick(i + 1)} aria-haspopup="dialog">
+              <Orbit l={l} staff={staff} />{i + 1 === home && <span className="mp-moon" aria-hidden />}<Planet id={l.id} size={geo.size} locked={!l.open} /><span className="mp-no"><span className="sr">Bài </span>{l.id}</span>
               <span className="mp-label"><strong>{l.title}</strong><State l={l} now={now} staff={staff} /></span>
             </button></li>; })}</ol>
-          <div className="mp-ship" ref={ship} aria-hidden><Ro mood={flying ? 'fly' : 'hi'} skin={me.skin} size={Math.max(66, geo.size * .62)} /></div>
+          <div className="mp-ship" ref={ship} aria-hidden><div className={flying ? '' : 'idle'}>{staff ? <Ro mood={flying ? 'fly' : 'hi'} skin={me.skin} size={Math.max(66, geo.size * .62)} /> : <div className={'mp-own' + (flying ? ' fly' : '')}><Ship look={me.look} fly={flying} size={Math.max(74, geo.size * .74)} /></div>}</div></div>
         </div>}
       </div>
       {away && <button className="mp-back" onClick={() => glide(centre(Math.round(at.current)))}><LocateFixed size={20} aria-hidden />Về chỗ tàu</button>}

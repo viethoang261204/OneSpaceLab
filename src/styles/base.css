@@ -57,7 +57,7 @@ textarea.input { min-height: 110px; resize: vertical; }
 .rail .foot { margin-top: auto; }
 .main { min-width: 0; } .page { max-width: 1240px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 48px) 72px; display: grid; gap: 26px; align-content: start; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; } .page-head p { color: var(--ink-2); }
-@media (max-width: 760px) { .shell { grid-template-columns: minmax(0, 1fr); padding-bottom: 74px; } .rail { position: fixed; inset: auto 0 0; top: auto; width: 100%; height: 74px; flex-direction: row; justify-content: space-around; padding: 4px; gap: 0; } .rail .brand, .rail .foot { display: none; } .rail a.item { width: auto; flex: 1; min-width: 0; font-size: min(.75rem, 3.1vw); white-space: nowrap; } .rail a.item i { width: 36px; height: 36px; } }
+@media (max-width: 760px) { .shell { grid-template-columns: minmax(0, 1fr); padding-bottom: 74px; } .rail { position: fixed; inset: auto 0 0; top: auto; width: 100%; height: 74px; flex-direction: row; justify-content: space-around; padding: 4px; gap: 0; } .rail .brand, .rail .foot { display: none; } .rail a.item { width: auto; flex: 1 1 auto; min-width: 0; font-size: min(.75rem, 3.1vw); white-space: nowrap; } .rail a.item i { width: 36px; height: 36px; } }
 
 /* Cửa sổ tàu: hộp thoại tròn dần thành khung */
 dialog.port { border: 10px solid var(--ring); border-radius: 44px; padding: 0; width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); background: var(--foam); color: var(--ink); overflow: auto; box-shadow: 0 0 0 10px var(--deep), 0 40px 90px #0008; }

@@ -1,0 +1,8 @@
+.gem { display: inline-block; vertical-align: -.2em; flex: none; }
+.hero { display: block; width: 100%; height: auto; }
+.ship { position: relative; width: 100%; aspect-ratio: 8 / 9; }
+.ship img { display: block; } .ship-body { position: relative; width: 100%; height: 100%; }
+.ship-fire { position: absolute; left: 37%; top: 95%; width: 26%; height: auto; transform-origin: top; transform: scaleY(.42); animation: ship-fire .5s ease-in-out infinite alternate; } .ship.fly .ship-fire { transform: scaleY(1); animation-name: ship-burn; animation-duration: .16s; }
+@keyframes ship-fire { to { transform: scaleY(.5); } } @keyframes ship-burn { to { transform: scaleY(.88); } }
+.ship-ring { position: absolute; left: -16%; top: -10%; width: 132%; height: auto; }
+.ship-pane { position: absolute; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; overflow: hidden; background: #14526b; } .ship-pane .face { width: 100%; height: 100%; }

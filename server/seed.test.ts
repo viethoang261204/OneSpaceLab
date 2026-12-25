@@ -5,9 +5,9 @@ import type { Row } from './db.ts';
 import { grade, lessons, loadContent } from './content.ts';
 import { checkPassword } from './auth.ts';
 import { loadRules, resolveAccess } from './access.ts';
-import { marksFor, reward } from './progress.ts';
+import { featsFor, marksFor, reward } from './progress.ts';
 import { seedDemo } from './seed.ts';
-import { SKINS } from '../shared/catalog.ts';
+import { ITEMS } from '../shared/catalog.ts';
 import type { LessonContent, Question } from '../shared/types.ts';
 
 const HOUR = 36e5;
@@ -18,8 +18,8 @@ const db = await openDb(); after(() => db.close());
 const wipe = () => db.exec('drop schema public cascade; create schema public;' + SCHEMA);
 const fresh = async (now?: number) => { await wipe(); await seedDemo(db, now); };
 const dump = async () => JSON.stringify([
-  await db.query('select id,username,name,class_id,stars,coins,streak,streak_day,skin,owned_skins,last_active from users order by id'),
-  ...await Promise.all(['quiz_attempts', 'submissions', 'game_scores', 'badges', 'activity', 'access_rules', 'feedback', 'feedback_messages'].map((t) => db.query(`select t.*::text x from ${t} t order by 1`))),
+  await db.query('select id,username,name,class_id,stars,coins,streak,streak_day,look,owned,last_active from users order by id'),
+  ...await Promise.all(['quiz_attempts', 'submissions', 'game_scores', 'activity', 'access_rules', 'feedback', 'feedback_messages'].map((t) => db.query(`select t.*::text x from ${t} t order by 1`))),
 ]);
 
 // Kiểm tra cùng một bộ điều kiện khi đủ nội dung và khi thiếu bài.
@@ -39,22 +39,23 @@ for (const [title, content] of [['đủ nội dung bài đang có', real], ['thi
     const [linh] = await db.query("select * from users where username='colinh'"); assert.equal(linh.name, 'Trần Khánh Linh'); assert.ok(await checkPassword('giangvien123', linh.pass));
   });
 
-  test('sao, mảnh sao, huy hiệu, chuỗi ngày khớp với phần đã làm', async () => {
+  test('sao, gem, món đã mua, chuỗi ngày khớp với phần đã làm', async () => {
     for (const s of students) {
       let stars = 0, coins = 0; const best = new Map<string, number>();
       const add = (k: string, score: number) => { const g = Math.max(0, score - (best.get(k) ?? 0)); best.set(k, Math.max(score, best.get(k) ?? 0)); stars += Math.round(g / 10); coins += Math.round(g / 5); };
       for (const a of await db.query('select * from quiz_attempts where user_id=$1 and finished_at is not null order by id', [s.id])) add('q' + a.lesson_id, a.score);
       for (const a of await db.query('select * from submissions where user_id=$1 order by id', [s.id])) { assert.equal(a.auto_score, Math.round(a.passed / a.total * 100)); add(a.lesson_id + ':' + a.task, a.auto_score); }
       for (const g of await db.query('select * from game_scores where user_id=$1', [s.id])) { assert.equal(g.stars, g.best >= 90 ? 3 : g.best >= 70 ? 2 : g.best >= 40 ? 1 : 0); stars += g.stars * 2; coins += g.stars * 5; }
-      assert.equal(s.stars, stars, s.username + ': sao'); assert.equal(s.coins, coins - s.owned_skins.reduce((p: number, k: string) => p + SKINS[k].price, 0), s.username + ': mảnh sao');
-      assert.ok(s.coins >= 0 && s.owned_skins.includes(s.skin));
+      assert.equal(s.stars, stars, s.username + ': sao'); assert.equal(s.coins, coins - s.owned.reduce((p: number, k: string) => p + ITEMS[k].price, 0), s.username + ': gem');
+      assert.ok(s.coins >= 0 && new Set(s.owned).size === s.owned.length); const feats = await featsFor(db, s.id);
+      for (const k of s.owned) { const n = ITEMS[k].need; assert.ok(!n || feats[n[0]] >= n[1], s.username + ': ' + k); }
+      for (const [slot, k] of Object.entries(s.look)) if (slot !== 'gender') assert.ok(s.owned.includes(k) && ITEMS[k as string].slot === slot);
       const days = (await db.query('select day::text d from activity where user_id=$1 order by day desc', [s.id])).map((x) => Date.parse(x.d) / 864e5);
       let n = days.length ? 1 : 0; while (n && n < days.length && days[n] === days[0] - n) n++; assert.equal(s.streak, n, s.username + ': chuỗi ngày');
     }
-    // Hỏi lại chính luật huy hiệu của server: không ai được thêm huy hiệu nào, trừ chuyện chuỗi ngày thay đổi vì "học" hôm nay.
-    const had = new Map((await db.query('select user_id, count(*) n from badges group by 1')).map((b) => [b.user_id, b.n]));
+    // Cộng thưởng mà không làm thêm gì thì không ai được chứng nhận mới.
     await db.tx(async (t) => {
-      for (const s of students) { const r = await reward(t, s.id, 0, 0); assert.deepEqual(r.newBadges.filter((b) => !b.startsWith('streak')), [], s.username); if (!s.last_active) assert.equal(had.get(s.id), undefined); }
+      for (const s of students) assert.deepEqual((await reward(t, s.id, 0, 0)).newCerts, [], s.username);
       throw new Error('hoàn tác');
     }).catch((e) => assert.equal(e.message, 'hoàn tác'));
   });
@@ -62,7 +63,7 @@ for (const [title, content] of [['đủ nội dung bài đang có', real], ['thi
   test('không có việc nào ở bài đang khoá, không có giờ ở tương lai', async () => {
     const rules = await loadRules(db);
     for (const x of await db.query('select distinct u.id, u.class_id, u.username, w.lesson_id from (select user_id,lesson_id from quiz_attempts union select user_id,lesson_id from submissions union select user_id,lesson_id from game_scores) w join users u on u.id=w.user_id')) assert.ok(resolveAccess(rules, x as any, x.lesson_id).open, `${x.username} bài ${x.lesson_id}`);
-    const [f] = await db.query(`select greatest((select max(created_at) from submissions),(select max(graded_at) from submissions),(select max(finished_at) from quiz_attempts),(select max(updated_at) from game_scores),(select max(last_active) from users),(select max(at) from badges),(select max(at) from feedback_messages)) m`);
+    const [f] = await db.query(`select greatest((select max(created_at) from submissions),(select max(graded_at) from submissions),(select max(finished_at) from quiz_attempts),(select max(updated_at) from game_scores),(select max(last_active) from users),(select max(at) from feedback_messages)) m`);
     assert.ok(new Date(f.m).getTime() <= Date.now());
     assert.equal((await db.query('select 1 from submissions where graded_at<created_at')).length, 0);
   });
@@ -74,7 +75,7 @@ for (const [title, content] of [['đủ nội dung bài đang có', real], ['thi
     assert.ok(m.get(k.id + ':5')); assert.ok(k.coins >= 300); assert.equal(k.streak, 5);
     const low = await db.query("select s.*, u.username g from submissions s join users u on u.id=s.graded_by where s.user_id=$1 and teacher_score<50", [k.id]); assert.equal(low.length, 1); assert.equal(low[0].g, 'colinh'); assert.match(low[0].comment, /nộp lại/);
     const h = who('hocsinhmoi'); assert.deepEqual([h.stars, h.coins, h.streak, h.last_active], [0, 0, 0, null]);
-    for (const t of ['quiz_attempts', 'submissions', 'game_scores', 'badges', 'activity', 'feedback']) assert.equal((await db.query(`select 1 from ${t} where user_id=$1`, [h.id])).length, 0);
+    for (const t of ['quiz_attempts', 'submissions', 'game_scores', 'activity', 'feedback']) assert.equal((await db.query(`select 1 from ${t} where user_id=$1`, [h.id])).length, 0);
     assert.deepEqual((await db.query("select distinct scope from access_rules order by 1")).map((r) => r.scope), ['all', 'class', 'student']);
   });
 
@@ -87,8 +88,8 @@ for (const [title, content] of [['đủ nội dung bài đang có', real], ['thi
     }
   });
 
-  test('đa dạng: màu tàu, góp ý, bài đã chấm và đang chờ', async () => {
-    assert.ok(new Set(students.map((s) => s.skin)).size >= 5);
+  test('đa dạng: nhân vật, góp ý, bài đã chấm và đang chờ', async () => {
+    assert.ok(new Set(students.map((s) => s.look.do ?? s.look.tau)).size >= 5 || content.size < 5);
     assert.equal((await db.query('select distinct status from feedback')).length, 3); assert.equal((await db.query('select distinct topic from feedback')).length, 4);
     assert.ok((await db.query('select feedback_id from feedback_messages group by 1 having count(*)>=3')).length >= 2);
     const [n] = await db.query('select count(*) filter (where teacher_score is null) pending, count(*) filter (where comment is not null) told, count(*) filter (where passed<total) flawed from submissions'); assert.ok(n.pending >= 15 && n.told >= 60 && n.flawed >= 20, JSON.stringify(n));

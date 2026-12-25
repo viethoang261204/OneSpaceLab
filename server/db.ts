@@ -42,8 +42,14 @@ create table if not exists users (
   id serial primary key, username text not null unique, name text not null, role text not null check (role in ('student','teacher','admin')),
   pass text not null, class_id int references classes(id) on delete set null, active boolean not null default true,
   must_change boolean not null default false, stars int not null default 0, coins int not null default 0,
-  streak int not null default 0, streak_day date, skin text not null default 'coral', owned_skins jsonb not null default '["coral"]',
+  streak int not null default 0, streak_day date, look jsonb not null default '{}', owned jsonb not null default '[]',
   last_active timestamptz, created_at timestamptz not null default now());
+alter table users add column if not exists look jsonb not null default '{}';
+alter table users add column if not exists owned jsonb not null default '[]';
+-- Bản cũ bán màu sơn: trả lại đủ tiền cho em nào đã mua rồi mới bỏ cột.
+do $$ begin if exists (select from information_schema.columns where table_schema=current_schema() and table_name='users' and column_name='owned_skins') then
+  update users set coins = coins + (select coalesce(sum(case s when 'mint' then 60 when 'sun' then 90 when 'ice' then 120 when 'berry' then 160 when 'night' then 220 when 'gold' then 400 else 0 end), 0) from jsonb_array_elements_text(owned_skins) s);
+  alter table users drop column owned_skins, drop column skin; end if; end $$;
 create table if not exists sessions (token text primary key, user_id int not null references users(id) on delete cascade, expires_at timestamptz not null);
 create table if not exists access_rules (
   scope text not null check (scope in ('all','class','student')), scope_id int not null default 0, lesson_id int not null,
@@ -64,7 +70,6 @@ create table if not exists game_scores (
   user_id int not null references users(id) on delete cascade, lesson_id int not null, game_id text not null,
   best int not null, stars int not null, plays int not null default 1, updated_at timestamptz not null default now(),
   primary key (user_id, lesson_id, game_id));
-create table if not exists badges (user_id int not null references users(id) on delete cascade, badge text not null, at timestamptz not null default now(), primary key (user_id, badge));
 create table if not exists activity (user_id int not null references users(id) on delete cascade, day date not null, primary key (user_id, day));
 create table if not exists feedback (
   id serial primary key, user_id int not null references users(id) on delete cascade, topic text not null, title text not null,

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BADGES, GAMES } from '../../../shared/catalog.ts';
+import { CERTS, GAMES } from '../../../shared/catalog.ts';
 import type { LessonDetail, Reward, SubmissionInfo } from '../../../shared/types.ts';
 import type { Task } from './Brief.tsx';
 import { Confetti, Port } from '../../ui/kit.tsx';
@@ -12,7 +12,7 @@ export function Done({ lesson, tasks, outcome: { submission: s, reward }, skin, 
     {full && <Confetti />}
     <div className="pr-done"><Ro mood={full ? 'cheer' : 'hi'} skin={skin} size={130} />
       <div><p className="pr-big"><b>{s.autoScore}</b> điểm</p><p>Đạt {s.passed}/{s.total} kiểm tra. {full ? 'Thầy cô sẽ xem và nhắn lại cho em.' : 'Em có thể sửa rồi nộp lại bao nhiêu lần cũng được.'}</p>
-        <p className="pr-tags">{reward.stars > 0 && <span className="tag warn">+{reward.stars} sao, +{reward.coins} mảnh sao</span>}{reward.newBadges.map((b) => <span key={b} className="tag ok">Huy hiệu mới: {BADGES[b]?.name ?? b}</span>)}</p></div></div>
+        <p className="pr-tags">{reward.stars > 0 && <span className="tag warn">+{reward.stars} sao, +{reward.coins} gem</span>}{reward.newCerts.map((c) => <Link key={c.kind} to="/phan-thuong" className="tag ok">Chứng nhận mới: {CERTS[c.kind].name}</Link>)}</p></div></div>
     <div className="pr-next">
       {!full && <button className="btn" onClick={onClose}>Sửa tiếp cho đạt hết</button>}
       {next && <Link className={full ? 'btn' : 'btn quiet'} to={`/bai/${lesson.id}/thuc-hanh/${next.id}`}>Sang thực hành {next.id}</Link>}

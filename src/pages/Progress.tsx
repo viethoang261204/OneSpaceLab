@@ -8,14 +8,14 @@ import { Planet } from '../ui/Planet.tsx';
 import { ago, reviewUrl } from './teacher/data.ts';
 import '../styles/progress.css';
 
-/** Tiến độ của một học sinh: em tự xem ở /tien-do, thầy cô xem ở /giang-vien/hoc-sinh/:student/tien-do. */
+/** Thầy cô xem tiến độ của một học sinh. Màn của chính học sinh là MyProgress.tsx. */
 export default function Progress() {
-  const { student } = useParams(), [q] = useSearchParams(), staff = !!student, { data: p, error, reload } = useApi<StudentProgress>(staff ? `/teacher/students/${student}/progress` : '/progress'), [pick, setPick] = useState(0);
+  const { student } = useParams(), [q] = useSearchParams(), { data: p, error, reload } = useApi<StudentProgress>(`/teacher/students/${student}/progress`), [pick, setPick] = useState(0);
   if (!p) return error ? <div className="page"><ErrorBox message={error} onRetry={reload} /></div> : <Loading label="Đang tải tiến độ" />;
-  const c = p.courses.find((x) => x.id === pick) ?? p.courses[0], who = staff ? 'Em ấy' : 'Em';
+  const c = p.courses.find((x) => x.id === pick) ?? p.courses[0], who = 'Em ấy';
   return <div className="page td"><header className="page-head"><div>
-    <Link className="td-back" to={staff ? '/giang-vien?muc=tien-do' + (q.get('lop') ? '&lop=' + q.get('lop') : '') : '/'}><ChevronLeft size={18} aria-hidden />{staff ? 'Tiến độ cả lớp' : 'Khóa học'}</Link>
-    <h1>{staff ? p.name : 'Tiến độ của em'}</h1><p>{c.name}{staff && `. Học lần cuối: ${ago(p.lastActive).toLowerCase()}`}</p></div>
+    <Link className="td-back" to={'/giang-vien?muc=tien-do' + (q.get('lop') ? '&lop=' + q.get('lop') : '')}><ChevronLeft size={18} aria-hidden />Tiến độ cả lớp</Link>
+    <h1>{p.name}</h1><p>{c.name}. Học lần cuối: {ago(p.lastActive).toLowerCase()}</p></div>
     {p.courses.length > 1 && <label className="td-pick"><span>Khóa</span><select className="input" value={c.id} onChange={(e) => setPick(Number(e.target.value))}>{p.courses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}</header>
     <section className="panel td-top" aria-label="Tổng quan">
       <div className="td-big"><p><strong>{c.percent}%</strong> khóa học</p><Bar v={c.percent} /><p className="td-soft">{c.done} trên {c.total} phần đã xong. Mỗi bài có 3 phần: ôn tập và 2 bài thực hành.</p></div>
@@ -23,7 +23,7 @@ export default function Progress() {
     </section>
     <section className="panel" aria-labelledby="td-c"><h2 id="td-c">Tiến độ qua 8 tuần</h2><p className="td-soft">{trend(c, who)}</p><Chart c={c} /></section>
     <section className="panel" aria-labelledby="td-b"><h2 id="td-b">Từng bài</h2><p className="td-soft">{p.gain == null ? 'Làm lại phần ôn tập để thấy điểm lần đầu và lần tốt nhất.' : p.gain > 0 ? `${who} làm lại ôn tập và tăng trung bình ${p.gain} điểm mỗi bài.` : `${who} có làm lại ôn tập, điểm chưa tăng.`}</p>
-      <ul className="td-list">{p.lessons.filter((l) => l.course === c.id).map((l) => <Row key={l.id} l={l} to={staff ? reviewUrl(p.id, l.id) : `/bai/${l.id}`} />)}</ul></section>
+      <ul className="td-list">{p.lessons.filter((l) => l.course === c.id).map((l) => <Row key={l.id} l={l} to={reviewUrl(p.id, l.id)} />)}</ul></section>
   </div>;
 }
 export function Bar({ v }: { v: number }) { return <span className="td-bar" role="img" aria-label={`Tiến độ ${v}%`}><i style={{ width: v + '%' }} /></span>; }

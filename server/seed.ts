@@ -1,13 +1,13 @@
-import type { AnswerResult, AnswerValue, GameId, LessonContent, PracticeTask, Question } from '../shared/types.ts';
+import type { AnswerResult, AnswerValue, Feats, GameId, LessonContent, Look, PracticeTask, Question } from '../shared/types.ts';
 import { GAME_IDS } from '../shared/types.ts';
-import { SKINS } from '../shared/catalog.ts';
+import { ITEMS } from '../shared/catalog.ts';
 import type { Db, Q, Row } from './db.ts';
 import { hashPassword } from './auth.ts';
 import { grade, lessons, solution } from './content.ts';
 
 /* Dữ liệu giả để dùng thử. Mọi tên người đều là tên bịa.
    Tất định: cùng nội dung bài và cùng thời điểm `now` thì ra cùng dữ liệu. Mỗi học sinh được "chơi lại" từng việc
-   theo thứ tự thời gian với đúng luật thưởng của server, nên sao, mảnh sao, huy hiệu luôn khớp phần đã làm. */
+   theo thứ tự thời gian với đúng luật thưởng của server, nên sao và gem luôn khớp phần đã làm. */
 
 const DAY = 864e5, VN = 7 * 36e5, QUIZ_LEN = 14;
 type Rng = () => number;
@@ -31,6 +31,7 @@ const CLASSES = [
   { name: 'Python Sao Thổ', teacher: 0, base: [5, 7], students: ['Đinh Nhật Minh', 'Hồ Tường Vi', 'Lý Thành Đạt', 'Cao Yến Nhi', 'Tạ Quang Vinh', 'Chu Hà My', 'Đoàn Trung Hiếu', 'Lâm Tuệ An', 'Kiều Anh Thư', 'Nguyễn Phúc Khang', 'Quách Thiên Ân'] },
   { name: 'Python Sao Băng', teacher: 1, base: [0, 3], students: ['Tô Bích Ngọc', 'Vương Gia Bảo', 'Hà Thu Trang', 'Trần Đình Phong', 'Phùng Mai Chi', 'La Hữu Nghĩa', 'Nguyễn Thanh Trúc', 'Bạch Tiến Dũng', 'Đào Cẩm Tú', 'Lương Nhật Nam', 'Thái Hồng Nhung'] },
 ];
+const GIRLS = /(Châu|Vy|Diệp|Thư|Ngân|Linh|Vi|Nhi|My|An|Ngọc|Trang|Chi|Trúc|Tú|Nhung)$/; // tên nữ trong danh sách trên, để chọn nhân vật
 const EARLY = 'quocbao'; // được mở bài 8 sớm bằng luật riêng
 const MAX_OPEN = 7;
 
@@ -192,9 +193,9 @@ function simulate(st: Student, now: number) {
   if (cur) for (let d = st.last; d < 14; d++) if (d < st.streak ? !evs.some((e) => e.t >= at(d, 0) && e.t < (d ? at(d, 1440) : now)) : r() < st.diligence) evs.push({ k: 'replay', t: at(d, between(r, 900, 1230)), r });
   evs.sort((a, b) => a.t - b.t);
 
-  const best = new Map<string, number>(), games = new Map<string, { lesson: number; game: GameId; best: number; stars: number; plays: number; t: number }>(), badges = new Map<string, number>(), days = new Set<string>();
+  const best = new Map<string, number>(), games = new Map<string, { lesson: number; game: GameId; best: number; stars: number; plays: number; t: number }>(), days = new Set<string>();
   const quizzes: Quiz[] = [], subs: Sub[] = [], finished = new Set<number>(), tasks = new Set<string>();
-  let stars = 0, coins = 0, streak = 0, streakDay = '', cleanCode = false, last = 0;
+  let stars = 0, coins = 0, streak = 0, streakDay = '', last = 0;
   const improve = (key: string, score: number) => { const gain = Math.max(0, score - (best.get(key) ?? 0)); best.set(key, Math.max(score, best.get(key) ?? 0)); stars += Math.round(gain / 10); coins += Math.round(gain / 5); };
   const play = (lesson: number, game: GameId, score: number, t: number) => {
     const n = score >= 90 ? 3 : score >= 70 ? 2 : score >= 40 ? 1 : 0, k = lesson + ':' + game, g = games.get(k) ?? { lesson, game, best: 0, stars: 0, plays: 0, t }, gain = Math.max(0, n - g.stars);
@@ -203,22 +204,21 @@ function simulate(st: Student, now: number) {
   for (const e of evs) {
     last = e.t;
     if (e.k === 'quiz') { quizzes.push(e.quiz); if (e.quiz.score == null) continue; improve('q' + e.quiz.lesson, e.quiz.score); finished.add(e.quiz.lesson); }
-    else if (e.k === 'sub') { subs.push(e.sub); improve(`t${e.sub.lesson}:${e.sub.task}`, e.sub.w.auto); tasks.add(e.sub.lesson + ':' + e.sub.task); cleanCode ||= e.sub.w.auto === 100; }
+    else if (e.k === 'sub') { subs.push(e.sub); improve(`t${e.sub.lesson}:${e.sub.task}`, e.sub.w.auto); tasks.add(e.sub.lesson + ':' + e.sub.task); }
     else if (e.k === 'game') play(e.lesson, e.game, e.score, e.t);
     else { const g = games.size ? pick(e.r, [...games.values()]) : null; play(g?.lesson ?? 1, g?.game ?? lessons.get(1)?.games[0] ?? 'meteor', Math.min(100, (g?.best ?? 50) + between(e.r, -18, 8)), e.t); }
     const dayOf = (x: number) => new Date(x + VN).toISOString().slice(0, 10), day = dayOf(e.t);
     if (day !== streakDay) { streak = streakDay === dayOf(e.t - DAY) ? streak + 1 : 1; streakDay = day; days.add(day); }
-    const gs = [...games.values()], done = [...finished].filter((n) => tasks.has(n + ':1') && tasks.has(n + ':2')).length;
-    const earned: Record<string, boolean> = {
-      'first-quiz': finished.size > 0, 'perfect-quiz': [...finished].some((n) => best.get('q' + n) === 100), 'first-code': tasks.size > 0, 'clean-code': cleanCode, 'game-3': gs.some((g) => g.stars === 3),
-      'boss-1': gs.some((g) => g.game === 'boss' && g.stars > 0), 'games-all': new Set(gs.map((g) => g.game)).size >= GAME_IDS.length, 'streak-3': streak >= 3, 'streak-7': streak >= 7, 'half-way': done >= 5, journey: done >= 10,
-    };
-    for (const [b, ok] of Object.entries(earned)) if (ok && !badges.has(b)) badges.set(b, e.t);
   }
-  // Mua màu tàu bằng mảnh sao đã có.
-  const owned = ['coral'], can = Object.keys(SKINS).filter((k) => k !== 'coral');
-  for (let i = 0; i < 2; i++) { const id = khoi ? (i ? '' : 'mint') : r() < .75 ? pick(r, can) : ''; if (id && !owned.includes(id) && SKINS[id].price <= coins) { coins -= SKINS[id].price; owned.push(id); } }
-  return { st, stars, coins, streak, streakDay: streakDay || null, last: last || null, badges, days, games: [...games.values()], quizzes, subs, owned, skin: owned.at(-1)! };
+  // Mua đồ bằng gem đã có, đúng giá và đúng điều kiện của cửa hàng.
+  const feats: Feats = { lessons: [...finished].filter((n) => tasks.has(n + ':1') && tasks.has(n + ':2')).length, boss: [...games.values()].filter((g) => g.game === 'boss' && g.stars).length, perfect: [...finished].filter((n) => best.get('q' + n) === 100).length };
+  const owned: string[] = [], look: Partial<Look> = evs.length ? { gender: GIRLS.test(st.name) ? 'nu' : 'nam' } : {};
+  for (let i = 0; i < 6; i++) {
+    const can = Object.keys(ITEMS).filter((k) => { const { price, need } = ITEMS[k]; return price && price <= coins && !owned.includes(k) && (!need || feats[need[0]] >= need[1]); });
+    const id = khoi ? ['do-hoodie'][i] : can.length && r() < .85 ? pick(r, can) : ''; if (!id || !can.includes(id)) continue;
+    coins -= ITEMS[id].price; owned.push(id); look[ITEMS[id].slot] = id;
+  }
+  return { st, stars, coins, streak, streakDay: streakDay || null, last: last || null, days, games: [...games.values()], quizzes, subs, owned, look };
 }
 
 /* ---------- Góp ý ---------- */
@@ -226,7 +226,7 @@ function simulate(st: Student, now: number) {
 const TICKETS: { who: string; topic: string; title: string; status: string; hoursAgo: number; msgs: [string, number, string][] }[] = [
   { who: 'thanhdat', topic: 'loi-ky-thuat', title: 'Âm thanh trò chơi bị rè', status: 'da-xong', hoursAgo: 260, msgs: [['thanhdat', 0, 'Em đeo tai nghe thì tiếng trong trò Bắn thiên thạch bị rè ạ.'], ['colinh', 5, 'Em thử vào Cài đặt giảm âm lượng xuống một nửa xem còn rè không nhé.'], ['thanhdat', 21, 'Hết rè rồi ạ, em cảm ơn cô.']] },
   { who: 'minhkhoi', topic: 'bai-hoc', title: 'Khi nào thì dùng int() ạ?', status: 'da-xong', hoursAgo: 190, msgs: [['minhkhoi', 0, 'Em cộng hai số nhập vào mà 2 với 3 lại ra 23.'], ['colinh', 3, 'input() luôn trả về chữ, nên máy ghép "2" với "3" thành "23". Em bọc int() bên ngoài: so = int(input("Số: ")).'], ['minhkhoi', 4, 'Em hiểu rồi, giờ ra 5 rồi cô ạ!'], ['colinh', 5, 'Giỏi lắm. Với số có dấu chấm như 1.5 thì em dùng float() nhé.']] },
-  { who: 'thutrang', topic: 'gop-y', title: 'Cho thêm màu tàu tím ạ', status: 'da-xong', hoursAgo: 150, msgs: [['thutrang', 0, 'Em thích màu tím, cửa hàng có thêm màu tím được không ạ?'], ['admin', 20, 'Cảm ơn em. Em thử xem màu Đêm sao trong cửa hàng nhé, màu đó ngả xanh tím. Ý của em đã được ghi lại cho đợt màu mới.']] },
+  { who: 'thutrang', topic: 'gop-y', title: 'Cho thêm đồ màu tím ạ', status: 'da-xong', hoursAgo: 150, msgs: [['thutrang', 0, 'Em thích màu tím, cửa hàng có thêm đồ màu tím được không ạ?'], ['admin', 20, 'Cảm ơn em. Cửa hàng có bộ Khủng long tím rồi đó, em vào trang Nhân vật mặc thử nhé.']] },
   { who: 'tuongvi', topic: 'cham-diem', title: 'Bài em nộp lại chưa được chấm', status: 'dang-xu-ly', hoursAgo: 52, msgs: [['tuongvi', 0, 'Em sửa bài thực hành theo lời cô rồi nộp lại, cô xem giúp em với ạ.'], ['colinh', 9, 'Cô thấy bài rồi. Tối nay cô chấm và nhắn cho em nhé.']] },
   { who: 'dinhphong', topic: 'loi-ky-thuat', title: 'Máy ở nhà tải trang lâu', status: 'dang-xu-ly', hoursAgo: 40, msgs: [['dinhphong', 0, 'Lần đầu bấm Chạy code em phải đợi gần một phút ạ.'], ['thaynam', 6, 'Lần đầu máy phải tải Python về nên hơi lâu, các lần sau sẽ nhanh. Em thử lại rồi báo thầy biết nhé.'], ['dinhphong', 24, 'Lần sau nhanh hơn nhưng vẫn mất khoảng 10 giây ạ.']] },
   { who: 'thaynam', topic: 'gop-y', title: 'Xin mở bài 4 sớm cho lớp Sao Băng', status: 'dang-xu-ly', hoursAgo: 30, msgs: [['thaynam', 0, 'Tuần sau lớp nghỉ một buổi, nhờ quản trị xem giúp lịch mở bài của lớp.'], ['admin', 4, 'Bài 4 đang mở cho tất cả các lớp rồi thầy nhé. Thầy cần đổi lịch bài nào nữa thì nhắn tiếp ở đây.']] },
@@ -245,15 +245,15 @@ async function bulk(q: Q, table: string, cols: Record<string, string>, rows: Row
 
 async function write(q: Q, teacherPass: string, studentPass: string, now: number) {
   const iso = (t: number | null) => t == null ? null : new Date(t).toISOString(), ago = (h: number) => now - h * 36e5;
-  const userCols = { username: 'text', name: 'text', role: 'text', pass: 'text', class_id: 'int', active: 'boolean', stars: 'int', coins: 'int', streak: 'int', streak_day: 'date', skin: 'text', owned_skins: 'jsonb', last_active: 'timestamptz', created_at: 'timestamptz' };
+  const userCols = { username: 'text', name: 'text', role: 'text', pass: 'text', class_id: 'int', active: 'boolean', stars: 'int', coins: 'int', streak: 'int', streak_day: 'date', look: 'jsonb', owned: 'jsonb', last_active: 'timestamptz', created_at: 'timestamptz' };
   // Database có thể đã có sẵn giảng viên hoặc lớp trùng tên: dùng lại, không ghi đè.
   const keep = 'on conflict (username) do update set username=excluded.username returning id, username';
-  const blank = { class_id: null, active: true, stars: 0, coins: 0, streak: 0, streak_day: null, skin: 'coral', owned_skins: ['coral'] };
+  const blank = { class_id: null, active: true, stars: 0, coins: 0, streak: 0, streak_day: null, look: {}, owned: [] };
   const ids = new Map<string, number>();
   for (const u of await bulk(q, 'users', userCols, TEACHERS.map(({ username, name }, i) => ({ ...blank, username, name, role: 'teacher', pass: teacherPass, last_active: iso(ago(2 + i * 19)), created_at: iso(ago(24 * 75)) })), keep)) ids.set(u.username, u.id);
   const classIds = new Map((await bulk(q, 'classes', { name: 'text', teacher_id: 'int' }, CLASSES.map((c) => ({ name: c.name, teacher_id: ids.get(TEACHERS[c.teacher].username) })), 'on conflict (name) do update set name=excluded.name returning id, name')).map((c) => [c.name, c.id]));
   const sims = roster().map((st) => simulate(st, now));
-  for (const u of await bulk(q, 'users', userCols, sims.map((x) => ({ username: x.st.username, name: x.st.name, role: 'student', pass: studentPass, class_id: classIds.get(CLASSES[x.st.cls].name), active: x.st.active, stars: x.stars, coins: x.coins, streak: x.streak, streak_day: x.streakDay, skin: x.skin, owned_skins: x.owned, last_active: iso(x.last), created_at: iso(ago(24 * 60)) })), keep)) ids.set(u.username, u.id);
+  for (const u of await bulk(q, 'users', userCols, sims.map((x) => ({ username: x.st.username, name: x.st.name, role: 'student', pass: studentPass, class_id: classIds.get(CLASSES[x.st.cls].name), active: x.st.active, stars: x.stars, coins: x.coins, streak: x.streak, streak_day: x.streakDay, look: x.look, owned: x.owned, last_active: iso(x.last), created_at: iso(ago(24 * 60)) })), keep)) ids.set(u.username, u.id);
   const [boss] = await q.query("select id from users where role='admin' order by id limit 1"); ids.set('admin', boss?.id ?? ids.get('colinh')!);
   const id = (u: string) => ids.get(u)!;
 
@@ -262,7 +262,6 @@ async function write(q: Q, teacherPass: string, studentPass: string, now: number
   await bulk(q, 'submissions', { user_id: 'int', lesson_id: 'int', task: 'int', code: 'text', passed: 'int', total: 'int', auto_score: 'int', teacher_score: 'int', comment: 'text', graded_by: 'int', graded_at: 'timestamptz', created_at: 'timestamptz' },
     sims.flatMap((x) => x.subs).sort((a, b) => a.t - b.t).map((x) => ({ user_id: id(x.user), lesson_id: x.lesson, task: x.task, code: x.w.code, passed: x.w.passed, total: x.w.total, auto_score: x.w.auto, teacher_score: x.score, comment: x.comment, graded_by: x.by && id(x.by), graded_at: iso(x.gradedAt), created_at: iso(x.t) })));
   await bulk(q, 'game_scores', { user_id: 'int', lesson_id: 'int', game_id: 'text', best: 'int', stars: 'int', plays: 'int', updated_at: 'timestamptz' }, sims.flatMap((x) => x.games.map((g) => ({ user_id: id(x.st.username), lesson_id: g.lesson, game_id: g.game, best: g.best, stars: g.stars, plays: g.plays, updated_at: iso(g.t) }))));
-  await bulk(q, 'badges', { user_id: 'int', badge: 'text', at: 'timestamptz' }, sims.flatMap((x) => [...x.badges].map(([badge, t]) => ({ user_id: id(x.st.username), badge, at: iso(t) }))));
   await bulk(q, 'activity', { user_id: 'int', day: 'date' }, sims.flatMap((x) => [...x.days].map((day) => ({ user_id: id(x.st.username), day }))));
 
   // 1–7 mở, 8 hẹn 2 ngày nữa, 9–10 khoá; lớp Sao Thổ học nhanh nên được mở bài 8 trước, một bạn lớp Sao Mai cũng vậy.

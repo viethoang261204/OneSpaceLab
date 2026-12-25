@@ -8,8 +8,8 @@
 .mp-next { grid-column: 1 / -1; justify-self: start; display: flex; align-items: center; gap: 10px 22px; min-height: 64px; padding: 8px 10px 12px 26px; border-radius: 34px; background: var(--hull); font-size: 1.06rem; } .mp-next p { text-wrap: pretty; } .mp-next p:last-child { padding: 6px 16px 2px 0; } .mp-next .btn { flex: none; }
 
 .mp-stage { position: relative; min-height: 0; }
-.mp-view { position: absolute; inset: 0; overflow: auto hidden; scrollbar-width: none; cursor: grab; } .mp-view::-webkit-scrollbar { display: none; } .mp-view.drag { cursor: grabbing; user-select: none; } .mp-view.drag * { pointer-events: none; }
-.mp-world { position: relative; overflow: hidden; } .mp-line { position: absolute; inset: 0; }
+.mp-view { position: absolute; inset: 0; overflow: auto hidden; scrollbar-width: none; cursor: grab; user-select: none; } .mp-view::-webkit-scrollbar { display: none; } .mp-view.drag { cursor: grabbing; } .mp-view.drag * { pointer-events: none; }
+.mp-world { position: relative; overflow: hidden; will-change: transform; } .mp-line { position: absolute; inset: 0; }
 .mp-line .ahead { fill: none; stroke: #4a69b0; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 0 17; } .mp-line .lit { fill: none; stroke: var(--ring); stroke-width: 9; stroke-linecap: round; }
 .mp-world li { position: absolute; width: 0; height: 0; }
 .mp-planet { position: absolute; width: calc(var(--s) * 1.3); height: calc(var(--s) * 1.3); translate: -50% -50%; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--abyss); color: inherit; }
@@ -24,7 +24,7 @@
 .mp-ship { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; } .mp-ship svg { display: block; }
 
 .mp-arrows { position: absolute; right: clamp(16px, 3vw, 44px); bottom: 24px; display: flex; gap: 10px; } .mp-arrows button { width: 52px; height: 52px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--hull); color: #fff; } .mp-arrows button:hover, .mp-back:hover { background: var(--hull-line); }
-.mp-back { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 0 22px; border: 0; border-radius: 99px; background: var(--hull); color: #fff; font-weight: 600; animation: up .3s var(--ease); }
+.mp-back { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 0 22px; border: 0; border-radius: 99px; background: var(--hull); color: #fff; font-weight: 600; animation: mp-in .3s var(--ease); }
 
 /* Cửa sổ tròn: hộp thoại chung uốn thành hình tròn, chữ căn giữa theo dây cung */
 .mp dialog.port { width: min(620px, calc(100dvh - 40px)); height: min(620px, calc(100dvh - 40px)); min-width: 560px; min-height: 560px; border-width: 16px; border-radius: 50%; background: var(--deep); color: var(--on-deep); box-shadow: 0 0 0 10px var(--hull), 0 40px 90px #0008; overflow: hidden; margin: auto; }
@@ -50,3 +50,18 @@
 .mp-label { text-shadow: 0 0 3px var(--abyss), 0 0 3px var(--abyss), 0 0 5px var(--abyss); }
 
 .mp-course { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; padding-right: 10px; color: var(--ring); font-weight: 600; text-decoration: none; } .mp-course:hover { color: #fff; }
+
+/* Chuyển động nền: chỉ dùng transform, translate và opacity để card đồ hoạ lo, không phải vẽ lại trang. */
+@keyframes mp-in { from { opacity: 0; transform: translateY(16px); } }
+.mp-tw { position: absolute; animation: mp-tw 4s ease-in-out infinite; } @keyframes mp-tw { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: none; } }
+.mp-shoot { position: absolute; left: 62%; top: -4%; width: 150px; height: 3px; border-radius: 9px; background: linear-gradient(90deg, #bfebf5, transparent); opacity: 0; animation: mp-shoot 13s linear infinite 3s; } .mp-shoot.two { left: 98%; top: 18%; animation-duration: 19s; animation-delay: 9s; }
+@keyframes mp-shoot { 0% { opacity: 0; transform: rotate(-32deg) translateX(0); } 1% { opacity: 1; } 6% { opacity: 0; transform: rotate(-32deg) translateX(-760px); } 100% { opacity: 0; transform: rotate(-32deg) translateX(-760px); } }
+.mp-sat { position: absolute; left: -90px; top: 62%; opacity: .75; animation: mp-sat 80s linear infinite -22s; } @keyframes mp-sat { to { transform: translate(calc(100vw + 180px), -34vh) rotate(50deg); } }
+.mp-planet:not(.locked) > svg:not(.mp-orbit) { animation: mp-bob 5s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -1.7s); } @keyframes mp-bob { from { transform: translateY(-3px) rotate(-2deg); } to { transform: translateY(3px) rotate(2deg); } }
+.mp-moon { position: absolute; inset: -7%; border-radius: 50%; animation: mp-spin 9s linear infinite; pointer-events: none; } .mp-moon::before { content: ''; position: absolute; left: 50%; top: 0; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--sun); box-shadow: inset -4px -3px 0 var(--sun-deep); } @keyframes mp-spin { to { transform: rotate(1turn); } }
+.mp-ship .idle { animation: mp-idle 2.2s ease-in-out infinite alternate; } @keyframes mp-idle { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
+@media (max-width: 760px) { .mp-sat { scale: .75; } .mp-shoot { width: 100px; } }
+@media (prefers-reduced-motion: reduce) { .mp-shoot, .mp-sat { display: none; } }
+/* Tàu của em quay sẵn 38 độ khi bay, giống dáng bay của Rô, để đầu tàu chúi đúng hướng. */
+.mp-own { transition: transform .3s var(--ease); } .mp-own.fly { transform: rotate(38deg); }
+.mp-stats a { display: inline-flex; align-items: center; gap: inherit; min-height: 44px; color: inherit; text-decoration: none; } .mp-stats a:hover { text-decoration: underline; }

@@ -7,6 +7,7 @@ import { api } from '../lib/api.ts';
 import { useMe, useSession } from '../lib/session.tsx';
 import { setSound, sfx, soundOn } from '../lib/sound.ts';
 import { useToast } from '../ui/kit.tsx';
+import { Face } from '../ui/Hero.tsx';
 import { Ro } from '../ui/Ro.tsx';
 import '../styles/settings.css';
 
@@ -26,7 +27,7 @@ export default function Settings() {
     <div className="st-cols">
       <div className="st-side">
         <section className="panel st-me" aria-labelledby="st-me-h">
-          <div className="st-face">{kid ? <Ro skin={me.skin} size={92} /> : <b aria-hidden>{me.name.trim().split(/\s+/).at(-1)![0]}</b>}</div>
+          <div className="st-face">{kid ? me.look.gender ? <Face look={me.look} size={128} /> : <Ro skin={me.skin} size={92} /> : <b aria-hidden>{me.name.trim().split(/\s+/).at(-1)![0]}</b>}</div>
           <h2 id="st-me-h">{me.name}</h2>
           <dl><div><dt>Tên đăng nhập</dt><dd>{me.username}</dd></div><div><dt>Vai trò</dt><dd>{ROLE[me.role]}</dd></div>{kid && <div><dt>Lớp</dt><dd>{me.className ?? 'Chưa xếp lớp'}</dd></div>}</dl>
           <p>{kid ? 'Tên hoặc lớp bị sai? Em báo thầy cô sửa giúp.' : me.role === 'teacher' ? 'Cần sửa tên? Thầy cô báo quản trị viên.' : 'Sửa tên tài khoản trong trang Quản trị.'}</p>

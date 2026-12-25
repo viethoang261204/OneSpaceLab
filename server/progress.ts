@@ -1,35 +1,41 @@
 import type { Q, Row } from './db.ts';
-import type { Reward, StudentProgress } from '../shared/types.ts';
-import { COURSES } from '../shared/catalog.ts';
+import type { Certificate, Feats, Reward, StudentProgress } from '../shared/types.ts';
+import { CERTS, COURSES } from '../shared/catalog.ts';
+import type { CertKind } from '../shared/catalog.ts';
 import { courseOf, lessons } from './content.ts';
-import { GAME_IDS } from '../shared/types.ts';
 export const TODAY = "(now() at time zone 'Asia/Ho_Chi_Minh')::date";
 
 export async function touch(q: Q, userId: number) {
   await q.query(`insert into activity(user_id,day) values($1,${TODAY}) on conflict do nothing`, [userId]);
   await q.query(`update users set last_active=now(), streak = case when streak_day=${TODAY} then streak when streak_day=${TODAY}-1 then streak+1 else 1 end, streak_day=${TODAY} where id=$1`, [userId]);
 }
-/** Cộng sao, mảnh sao và xét huy hiệu. Gọi trong transaction sau khi đã lưu kết quả. */
+/** Cộng sao, gem và xem em vừa đủ điều kiện nhận chứng nhận nào. Gọi trong transaction sau khi đã lưu kết quả. */
 export async function reward(q: Q, userId: number, stars: number, coins: number): Promise<Reward> {
   await touch(q, userId);
-  await q.query('update users set stars=stars+$2, coins=coins+$3 where id=$1', [userId, stars, coins]);
-  const [s] = await q.query(`select
-    (select count(*) from quiz_attempts where user_id=$1 and finished_at is not null) quizzes,
-    (select max(score) from quiz_attempts where user_id=$1) best_quiz,
-    (select count(*) from submissions where user_id=$1) subs,
-    (select count(*) from submissions where user_id=$1 and auto_score=100) clean,
-    (select max(stars) from game_scores where user_id=$1) game_max,
-    (select count(*) from game_scores where user_id=$1 and game_id='boss' and stars>0) bosses,
-    (select count(distinct game_id) from game_scores where user_id=$1) kinds,
-    (select streak from users where id=$1) streak,
-    (select count(*) from (select lesson_id from quiz_attempts where user_id=$1 and finished_at is not null
-      intersect select lesson_id from submissions where user_id=$1 group by lesson_id having count(distinct task)=2) d) done`, [userId]);
-  const earned = Object.entries({
-    'first-quiz': s.quizzes > 0, 'perfect-quiz': s.best_quiz === 100, 'first-code': s.subs > 0, 'clean-code': s.clean > 0, 'game-3': s.game_max === 3,
-    'boss-1': s.bosses > 0, 'games-all': s.kinds >= GAME_IDS.length, 'streak-3': s.streak >= 3, 'streak-7': s.streak >= 7, 'half-way': s.done >= 5, journey: s.done >= 10,
-  }).filter(([, ok]) => ok).map(([k]) => k);
-  const fresh = earned.length ? await q.query('insert into badges(user_id,badge) select $1, unnest($2::text[]) on conflict do nothing returning badge', [userId, earned]) : [];
-  return { stars, coins, newBadges: fresh.map((r) => r.badge) };
+  const [u] = await q.query('update users set stars=stars+$2, coins=coins+$3 where id=$1 returning now() n', [userId, stars, coins]);
+  // Phần vừa lưu mang đúng giờ bắt đầu transaction, nên chứng nhận có giờ này là vừa đạt xong.
+  return { stars, coins, newCerts: (await certsFor(q, userId)).filter((c) => c.at === new Date(u.n).toISOString()) };
+}
+/** Chứng nhận ở từng khóa. Ngày nhận là lúc em xong bài thứ `need`: đủ ôn tập và hai bài thực hành. */
+export async function certsFor(q: Q, userId: number): Promise<Certificate[]> {
+  const ends = await q.query(`select lesson_id, max(at) at from (
+    select lesson_id, 0 part, min(finished_at) at from quiz_attempts where user_id=$1 and finished_at is not null group by 1
+    union all select lesson_id, task, min(created_at) from submissions where user_id=$1 group by 1,2) x group by 1 having count(*)=3 order by 2`, [userId]);
+  const marks = await marksFor(q, [userId]);
+  return COURSES.flatMap((c) => {
+    const ids = new Set([...lessons.values()].filter((l) => courseOf(l) === c.id).map((l) => l.id)); if (!ids.size) return [];
+    const mine = ends.filter((e) => ids.has(e.lesson_id)), score = mean([...ids].map((l) => { const m = marks.get(userId + ':' + l); return m ? mean([m.quiz, m.th1, m.th2]) : null; }));
+    return (Object.keys(CERTS) as CertKind[]).map((kind) => { const need = Math.ceil(ids.size * CERTS[kind].part), e = mine[need - 1]; return { course: c.id, courseName: c.name, kind, need, done: mine.length, at: e ? new Date(e.at).toISOString() : null, score }; });
+  });
+}
+/** Thành tích dùng để mở món hiếm trong cửa hàng. */
+export async function featsFor(q: Q, userId: number): Promise<Feats> {
+  const [f] = await q.query(`select
+    (select count(*)::int from (select lesson_id from quiz_attempts where user_id=$1 and finished_at is not null
+      intersect select lesson_id from submissions where user_id=$1 group by lesson_id having count(distinct task)=2) d) lessons,
+    (select count(*)::int from game_scores where user_id=$1 and game_id='boss' and stars>0) boss,
+    (select count(distinct lesson_id)::int from quiz_attempts where user_id=$1 and score=100) perfect`, [userId]);
+  return f as Feats;
 }
 export const mean = (xs: (number | null | undefined)[]) => { const a = xs.filter((x): x is number => x != null); return a.length ? Math.round(a.reduce((p, c) => p + c, 0) / a.length) : null; };
 export interface Marks { quiz: number | null; th1: number | null; th2: number | null; pending: number; stars: number }

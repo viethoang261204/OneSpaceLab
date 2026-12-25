@@ -1,6 +1,6 @@
 # OneSpace Lab
 
-App làm bài tập và chơi trò chơi để ôn Python, dành cho học sinh khoảng lớp 5–8. Mỗi bài học là một hành tinh: em ôn tập, viết code chạy thật ngay trong trình duyệt, rồi đấu trùm để kiếm sao và huy hiệu.
+App làm bài tập và chơi trò chơi để ôn Python, dành cho học sinh khoảng lớp 5–8. Mỗi bài học là một hành tinh: em ôn tập, viết code chạy thật ngay trong trình duyệt, rồi đấu trùm để kiếm sao và gem.
 
 **[Dùng thử ngay](https://viethoang261204.github.io/OneSpaceLab/)**, không cần cài gì.
 
@@ -9,6 +9,7 @@ App làm bài tập và chơi trò chơi để ôn Python, dành cho học sinh 
 | | |
 |---|---|
 | ![Bản đồ bài học](docs/anh/bando.webp) | ![Trang tiến độ](docs/anh/tiendo.webp) |
+| ![Phòng thay đồ nhân vật](docs/anh/nhanvat.webp) | ![Chứng nhận và bảng xếp hạng](docs/anh/phanthuong.webp) |
 | ![Đấu trùm](docs/anh/trum.webp) | ![Viết code Python](docs/anh/code.webp) |
 
 ## Có gì trong app
@@ -17,8 +18,9 @@ App làm bài tập và chơi trò chơi để ôn Python, dành cho học sinh 
 - Khóa 1 – Python có 10 bài, từ `print` đến chương trình gọi AI.
 - Mỗi bài có phần ôn tập, hai bài thực hành viết code và vài trò chơi ôn lại đúng bài đó.
 - 8 trò chơi: Bắn thiên thạch, Ghép cặp vệ tinh, Lắp tên lửa, Phi công lập trình, Săn bọ, Cổng Đúng – Sai, Gõ code siêu tốc và Đấu trùm.
-- Trang tiến độ: đã đi bao nhiêu phần trăm khóa, biểu đồ 8 tuần, điểm từng phần và điểm tăng khi làm lại.
-- Sao, huy hiệu, chuỗi ngày học, bảng xếp hạng và màu sơn cho tàu Rô.
+- Màn tiến độ: tên lửa của em bay cao dần từ bệ phóng tới hành tinh đích theo số phần đã học, kèm nhật ký từng tuần và điểm từng phần.
+- Nhân vật nam hoặc nữ với 18 trang phục, 10 tên lửa, đuôi lửa, vòng bay, bạn đồng hành và bối cảnh, mua bằng gem kiếm được khi tiến bộ. Món hiếm còn đòi thành tích: số bài đã xong, số trùm đã hạ, số lần đạt 100 điểm.
+- Ba chứng nhận mỗi khóa, tải về hoặc in ra được, và bảng xếp hạng theo sao.
 
 **Giảng viên**
 - Sổ điểm của lớp, chấm bài và nhận xét từng em.
@@ -69,7 +71,7 @@ Giữ `SEED_DEMO=0` trên trang dùng thật, vì mật khẩu của các tài k
 | `content/` | Nội dung từng bài: câu hỏi, bài thực hành, dữ liệu trò chơi |
 | `src/` | Giao diện (React, Vite) |
 | `server/` | API và database (Express, Postgres) |
-| `shared/` | Kiểu dữ liệu và danh mục dùng chung: khóa học, trò chơi, huy hiệu |
+| `shared/` | Kiểu dữ liệu và danh mục dùng chung: khóa học, trò chơi, cửa hàng, chứng nhận |
 | `demo/` | Phần giúp bản dùng thử chạy không cần máy chủ |
 | `public/art/` | Hình minh hoạ |
 

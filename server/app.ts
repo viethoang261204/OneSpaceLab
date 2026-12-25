@@ -6,10 +6,10 @@ import type { Db, Q, Row } from './db.ts';
 import { courseOf, grade, lessons, publicQuestion, solution } from './content.ts';
 import { attachUser, checkPassword, COOKIE, createSession, hashPassword, hashToken, HttpError, loginFailed, loginGate, loginOk, need, readToken } from './auth.ts';
 import { courseOpen, loadCourseRules, loadRules, resolveAccess } from './access.ts';
-import { marksFor, mean, progressFor, reward, TODAY } from './progress.ts';
+import { certsFor, featsFor, marksFor, mean, progressFor, reward, TODAY } from './progress.ts';
 import { GAME_IDS } from '../shared/types.ts';
-import type { AnswerResult, CourseBoard, CourseSummary, GameId, LessonSummary, Me } from '../shared/types.ts';
-import { BADGES, COURSES, SKINS } from '../shared/catalog.ts';
+import type { AnswerResult, CourseBoard, CourseSummary, GameId, LessonSummary, Look, Me } from '../shared/types.ts';
+import { COURSES, ITEMS, NEED_TEXT, skinOf, START } from '../shared/catalog.ts';
 
 const iso = (d: any) => d ? new Date(d).toISOString() : null;
 const int = (v: unknown, name = 'Mã') => { const n = typeof v === 'number' || (typeof v === 'string' && /^\d{1,10}$/.test(v)) ? Number(v) : NaN; if (!Number.isInteger(n) || n < 0 || n > 2147483647) throw new HttpError(400, `${name} không hợp lệ.`); return n; };
@@ -21,6 +21,8 @@ const str = (v: unknown, name: string, max: number, min = 1) => {
 const bool = (v: unknown, name: string) => { if (typeof v !== 'boolean') throw new HttpError(400, `${name} không hợp lệ.`); return v; };
 const oneOf = <T extends string>(v: unknown, xs: readonly T[], name: string): T => { if (!xs.includes(v as T)) throw new HttpError(400, `${name} không hợp lệ.`); return v as T; };
 const lessonOf = (v: unknown) => { const l = lessons.get(int(v, 'Mã bài')); if (!l) throw new HttpError(404, 'Không có bài này.'); return l; };
+
+const lookOf = (u: Row): Look => ({ ...START, ...u.look });
 
 export function createApp(db: Db, opts: { demo?: boolean; dist?: string } = {}) {
   const app = express();
@@ -36,7 +38,7 @@ export function createApp(db: Db, opts: { demo?: boolean; dist?: string } = {}) 
 
   const me = async (id: number): Promise<Me> => {
     const [u] = await db.query(`select u.*, c.name class_name, (streak_day >= ${TODAY}-1) alive from users u left join classes c on c.id=u.class_id where u.id=$1`, [id]);
-    return { id: u.id, username: u.username, name: u.name, role: u.role, className: u.class_name, stars: u.stars, coins: u.coins, streak: u.alive ? u.streak : 0, skin: u.skin, ownedSkins: u.owned_skins, mustChangePassword: u.must_change };
+    return { id: u.id, username: u.username, name: u.name, role: u.role, className: u.class_name, stars: u.stars, coins: u.coins, streak: u.alive ? u.streak : 0, skin: skinOf(lookOf(u)), look: lookOf(u), owned: u.owned, mustChangePassword: u.must_change };
   };
   api.get('/meta', (_q, r) => { r.json({ demo: !!opts.demo }); });
   api.post('/login', async (q, r) => {
@@ -125,7 +127,7 @@ export function createApp(db: Db, opts: { demo?: boolean; dist?: string } = {}) 
     r.json(await db.tx(async (t) => {
       await t.query('select id from users where id=$1 for update', [q.user.id]);
       const a = await currentAttempt(t, q.user.id, l.id, true); if (!a) throw new HttpError(400, 'Em chưa làm ôn tập.');
-      if (a.finished_at) return { score: a.score, reward: { stars: 0, coins: 0, newBadges: [] } };
+      if (a.finished_at) return { score: a.score, reward: { stars: 0, coins: 0, newCerts: [] } };
       if (l.questions.some((x) => !a.answers[x.id])) throw new HttpError(400, 'Còn câu chưa trả lời.');
       const score = Math.round(l.questions.filter((x) => a.answers[x.id].result.correct).length / l.questions.length * 100);
       const [p] = await t.query('select coalesce(max(score),0) s from quiz_attempts where user_id=$1 and lesson_id=$2 and finished_at is not null', [q.user.id, l.id]);
@@ -159,20 +161,27 @@ export function createApp(db: Db, opts: { demo?: boolean; dist?: string } = {}) 
       return { best: Math.max(score, p?.best ?? 0), stars, isBest: score > (p?.best ?? -1), reward: await reward(t, q.user.id, gain * 2, gain * 5) };
     }));
   });
-  api.get('/rewards', need(), async (q, r) => { r.json({ badges: (await db.query('select badge, at from badges where user_id=$1 order by at', [q.user.id])).filter((b) => BADGES[b.badge]).map((b) => ({ id: b.badge, at: iso(b.at) })) }); });
-  api.post('/shop/:skin', need('student'), async (q, r) => { // mua nếu chưa có, rồi mặc luôn
-    const id = String(q.params.skin); if (!Object.hasOwn(SKINS, id)) throw new HttpError(404, 'Không có màu tàu này.');
+  api.get('/certificates', need('student'), async (q, r) => { r.json(await certsFor(db, q.user.id)); });
+  api.get('/shop', need('student'), async (q, r) => { r.json(await featsFor(db, q.user.id)); });
+  api.post('/shop/:item', need('student'), async (q, r) => { // mua nếu chưa có, rồi dùng luôn
+    const id = String(q.params.item); if (!Object.hasOwn(ITEMS, id)) throw new HttpError(404, 'Cửa hàng không có món này.');
+    const { slot, price, need: cond } = ITEMS[id];
     await db.tx(async (t) => {
-      const [u] = await t.query('select * from users where id=$1 for update', [q.user.id]);
-      if (u.owned_skins.includes(id)) return void await t.query('update users set skin=$2 where id=$1', [u.id, id]);
-      if (u.coins < SKINS[id].price) throw new HttpError(400, `Còn thiếu ${SKINS[id].price - u.coins} mảnh sao.`);
-      await t.query('update users set coins=coins-$3, skin=$2, owned_skins=$4::jsonb where id=$1', [u.id, id, SKINS[id].price, JSON.stringify([...u.owned_skins, id])]);
+      const [u] = await t.query('select * from users where id=$1 for update', [q.user.id]), wear = JSON.stringify({ [slot]: id });
+      if (!price || u.owned.includes(id)) return void await t.query('update users set look=look||$2::jsonb where id=$1', [u.id, wear]);
+      if (cond && (await featsFor(t, u.id))[cond[0]] < cond[1]) throw new HttpError(403, `Món này còn khoá. Em cần: ${NEED_TEXT[cond[0]](cond[1]).toLowerCase()}.`);
+      if (u.coins < price) throw new HttpError(400, `Còn thiếu ${price - u.coins} gem.`);
+      await t.query('update users set coins=coins-$3, look=look||$2::jsonb, owned=owned||$4::jsonb where id=$1', [u.id, wear, price, JSON.stringify([id])]);
     }); r.json(await me(q.user.id));
+  });
+  api.post('/look', need('student'), async (q, r) => { // chọn nam/nữ, hoặc cất món không bắt buộc
+    const b = q.body ?? {}, set = b.gender !== undefined ? { gender: oneOf(b.gender, ['nam', 'nu'], 'Nhân vật') } : { [oneOf(b.off, ['vong', 'ban'], 'Món đồ')]: null };
+    await db.query('update users set look=look||$2::jsonb where id=$1', [q.user.id, JSON.stringify(set)]); r.json(await me(q.user.id));
   });
   api.get('/leaderboard', need(), async (q, r) => {
     const cls = q.query.scope === 'class' && q.user.class_id != null;
-    const rows = await db.query(`select u.id,u.name,u.stars,u.skin,c.name class_name from users u left join classes c on c.id=u.class_id where u.role='student' and u.active ${cls ? 'and u.class_id=$1' : ''} order by u.stars desc, u.name limit 50`, cls ? [q.user.class_id] : []);
-    r.json(rows.map((u) => ({ id: u.id, name: u.name, className: u.class_name, stars: u.stars, skin: u.skin, me: u.id === q.user.id })));
+    const rows = await db.query(`select u.id,u.name,u.stars,u.look,c.name class_name from users u left join classes c on c.id=u.class_id where u.role='student' and u.active ${cls ? 'and u.class_id=$1' : ''} order by u.stars desc, u.name limit 50`, cls ? [q.user.class_id] : []);
+    r.json(rows.map((u) => ({ id: u.id, name: u.name, className: u.class_name, stars: u.stars, look: lookOf(u), me: u.id === q.user.id })));
   });
 
   /* ---------- Góp ý ---------- */
