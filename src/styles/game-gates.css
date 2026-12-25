@@ -1,0 +1,27 @@
+/* Cổng Đúng – Sai: đường hầm các vòng cửa đồng tâm */
+.gt { position: relative; min-height: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.gt-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+.gt-top { position: absolute; inset: 0 0 auto; display: grid; justify-items: center; gap: 8px; padding: 10px clamp(12px, 3vw, 28px); pointer-events: none; }
+.gt-hud { width: min(860px, 100%); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 1rem; padding: 6px 18px; border-radius: 999px; background: var(--deep); color: var(--on-deep); font-variant-numeric: tabular-nums; }
+.gt-hud > span { display: inline-flex; align-items: center; gap: 5px; min-width: 92px; }
+.gt-hud > .gt-count { gap: 0; } .gt-hud > .gt-shields { gap: 6px; justify-content: center; } .gt-shields svg { color: #5d79b5; } .gt-shields svg.on { color: var(--ring); fill: var(--ring); }
+.gt-hud > .gt-stars { justify-content: flex-end; color: var(--sun); font-size: 1.1rem; }
+.gt-card { position: relative; width: min(860px, 100%); min-height: 104px; display: grid; align-content: center; gap: 16px; padding: 20px 28px 24px; border-radius: var(--r-l); background: var(--foam); color: var(--ink); text-align: center; overflow: hidden; }
+.gt-say { font-size: clamp(1.3rem, 1.05rem + 1.3vw, 2rem); font-weight: 600; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; animation: gt-in .3s var(--ease); }
+.gt-say.cheer { color: var(--teal-ink); }
+@keyframes gt-in { from { opacity: 0; translate: 0 10px; } }
+.gt-time { position: absolute; inset: auto 0 0; height: 7px; background: var(--ring-soft); } .gt-time i { display: block; height: 100%; background: var(--teal-ink); transform-origin: left; transform: scaleX(0); }
+.gt-why { display: grid; justify-items: center; gap: 16px; padding-top: 16px; border-top: 2px solid var(--line); font-size: 1.12rem; animation: gt-in .35s var(--ease); } .gt-why p { max-width: 58ch; text-wrap: pretty; }
+.gt-why .yes { color: #13664a; } .gt-why .no { color: #97203a; } .gt-why .btn { pointer-events: auto; }
+.gt-keys { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 clamp(12px, 3vw, 40px) max(20px, env(safe-area-inset-bottom)); pointer-events: none; }
+.gt-keys button { pointer-events: auto; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; border: 3px solid var(--c); background: var(--deep); color: var(--on-deep); font-weight: 700; transition: background .15s, color .15s, opacity .15s; }
+.gt-lane { width: clamp(108px, 18vw, 210px); font-size: 1.15rem; } .gt-lane svg { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.gt-lane.yes { --c: #5fd6a2; border-radius: 999px; } .gt-lane.no { --c: #f2728a; border-radius: 10px; }
+.gt-lane.on { background: var(--c) !important; color: var(--ink) !important; } .gt-lane.on svg { stroke: var(--ink); }
+.gt-lane:disabled { cursor: default; }
+.gt-boost { --c: var(--sun); border-radius: 999px; padding: 0 22px; background: var(--sun) !important; color: var(--ink) !important; } .gt-boost:disabled { visibility: hidden; }
+.gt-pause { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #06102af0; text-align: center; } .gt-pause p { color: var(--on-deep-2); }
+@media (max-width: 640px) {
+  .gt-card { padding: 16px 16px 20px; min-height: 100px; border-radius: 20px; } .gt-why { font-size: 1.03rem; gap: 12px; padding-top: 12px; }
+  .gt-lane { width: 108px; font-size: 1.05rem; gap: 7px; } .gt-boost { flex: 1; min-width: 0; padding: 0 6px !important; gap: 4px !important; font-size: .95rem; }
+}

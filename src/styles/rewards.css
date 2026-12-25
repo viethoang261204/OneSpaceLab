@@ -1,0 +1,48 @@
+.rw-shop { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: clamp(20px, 4vw, 56px); padding: clamp(18px, 3vw, 40px); border-radius: 40px; background: var(--deep); color: var(--on-deep); }
+.rw-dial { position: relative; width: min(100%, 480px); aspect-ratio: 1; justify-self: center; }
+.rw-ring { position: absolute; inset: 0; border-radius: 50%; background: var(--ring); touch-action: none; cursor: grab; }
+.rw-ring:active { cursor: grabbing; }
+.rw-pot { position: absolute; width: 13%; min-width: 46px; aspect-ratio: 1; translate: -50% -50%; display: grid; place-items: center; padding: 0; border: 3px solid var(--deep); border-radius: 50%; background: linear-gradient(var(--c) 74%, var(--f) 74%); font-size: .95rem; font-weight: 600; touch-action: none; transition: scale .2s var(--ease), box-shadow .2s; }
+.rw-pot:hover { scale: 1.08; }
+.rw-pot[aria-pressed=true] { scale: 1.16; box-shadow: 0 0 0 4px #fff; }
+.on-deep .rw-pot:focus-visible { outline: 4px solid var(--sun); outline-offset: 5px; }
+.rw-sky { position: absolute; inset: 14%; border-radius: 50%; background: var(--abyss); border: 8px solid var(--deep); overflow: hidden; display: grid; place-items: center; }
+.rw-stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rw-ship { position: relative; width: 66%; aspect-ratio: 1; animation: rw-float 3.2s ease-in-out infinite alternate; }
+.rw-ship svg { display: block; width: 100%; height: 100%; }
+.rw-coat { position: absolute; inset: 0; animation: rw-paint .6s var(--ease); }
+.rw-sky.party .rw-ship { animation: rw-jump .7s var(--ease) 4 alternate; }
+@keyframes rw-float { to { translate: 0 -8px; } }
+@keyframes rw-jump { to { translate: 0 -26px; } }
+@keyframes rw-paint { from { clip-path: circle(0 at 20% 90%); } to { clip-path: circle(150% at 20% 90%); } }
+.rw-info { display: grid; justify-items: start; gap: 16px; }
+.rw-lead { color: var(--on-deep-2); margin-top: -8px; }
+.rw-choice { display: grid; gap: 4px; } .rw-choice h3 { font-size: clamp(2.2rem, 1.6rem + 2.4vw, 3.4rem); line-height: 1.1; }
+.rw-state { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.05rem; }
+.rw-save { width: min(100%, 360px); display: grid; gap: 8px; } .rw-bar { height: 14px; border-radius: 99px; background: var(--hull); overflow: hidden; } .rw-bar i { display: block; height: 100%; border-radius: 99px; background: var(--ring); }
+.rw-err { color: #ffc2cd; }
+.rw-wallet { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 8px; padding-top: 20px; border-top: 2px solid var(--hull); }
+.rw-wallet dt { display: flex; align-items: center; gap: 8px; font-weight: 600; } .rw-wallet dt b { font-size: 1.6rem; line-height: 1.2; font-variant-numeric: tabular-nums; } .rw-wallet dd { color: var(--on-deep-2); font-size: .92rem; margin-top: 4px; }
+
+.rw-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 26px; align-items: start; } .rw-side { display: grid; gap: 26px; }
+.rw-streak { display: grid; gap: 16px; } .rw-streak p, .rw-wait, .rw-count { color: var(--ink-2); }
+.rw-days { display: grid; grid-template-columns: repeat(7, 1fr); position: relative; } .rw-days::before { content: ''; position: absolute; inset: calc(50% - 2px) 7%; background: var(--line); }
+.rw-days li { position: relative; justify-self: center; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--line); background: #fff; color: var(--ink-2); font-weight: 600; font-size: .95rem; }
+.rw-days .mark { border-color: var(--sun-deep); } .rw-days .on { background: var(--sun); border-color: var(--sun-deep); color: var(--ink); }
+.rw-board { display: grid; gap: 16px; } .rw-board > .btn { justify-self: center; min-height: 44px; }
+.rw-board-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; }
+.rw-seg { display: flex; padding: 3px; border-radius: 99px; background: var(--ice); } .rw-seg button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: var(--ink-2); font-weight: 600; font-size: .92rem; } .rw-seg [aria-pressed=true] { background: var(--deep); color: #fff; }
+.rw-rows { display: grid; gap: 4px; }
+.rw-rows li { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 99px; } .rw-rows .gap { justify-content: center; padding: 0; color: var(--ink-2); }
+.rw-rows .me { background: var(--deep); color: #fff; }
+.rw-rank { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-weight: 600; } .rw-rank.r1 { background: var(--sun); color: var(--ink); } .rw-rank.r2 { background: var(--ring-soft); color: var(--ink); } .rw-rank.r3 { background: var(--coral); color: var(--ink); }
+.rw-who { flex: 1; min-width: 0; display: grid; line-height: 1.35; } .rw-who b { font-weight: 600; overflow-wrap: anywhere; } .rw-who small { font-size: .875rem; color: var(--ink-2); } .me .rw-who small { color: var(--on-deep-2); }
+.rw-pts { display: flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rw-badges { display: grid; gap: 24px; } .rw-badges ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 28px 14px; }
+.rw-badges li { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; font-size: .92rem; line-height: 1.4; color: var(--ink-2); } .rw-badges li b { font-weight: 600; font-size: 1rem; color: var(--ink); }
+.rw-medal { width: 108px; margin-bottom: 6px; filter: grayscale(1); opacity: .42; transition: transform .35s var(--ease); } .rw-medal.on { filter: none; opacity: 1; } .rw-badges li.on:hover .rw-medal { transform: rotate(-8deg) scale(1.06); }
+@media (max-width: 980px) { .rw-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .rw-shop { grid-template-columns: minmax(0, 1fr); border-radius: 30px; } .rw-dial { max-width: 340px; } .rw-wallet { grid-template-columns: 1fr; } .rw-pot { width: 14.5%; }
+  .rw .panel { padding: 20px 16px; } .rw-badges ul { grid-template-columns: 1fr 1fr; }
+}

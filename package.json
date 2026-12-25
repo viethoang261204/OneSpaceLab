@@ -1,0 +1,46 @@
+{
+  "name": "onespace-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "node --watch server/index.ts",
+    "dev:web": "vite",
+    "build": "node scripts/copy-pyodide.mjs && vite build",
+    "build:pages": "node scripts/copy-pyodide.mjs && vite build --config demo/vite.config.ts",
+    "start": "node server/index.ts",
+    "check": "tsc --noEmit",
+    "content": "node scripts/check-content.ts",
+    "test": "node --test server/*.test.ts"
+  },
+  "dependencies": {
+    "@codemirror/lang-python": "^6.2.1",
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/josefin-sans": "^5.3.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@uiw/react-codemirror": "^4.25.15",
+    "@vitejs/plugin-react": "^6.4.0",
+    "express": "^5.3.0",
+    "lucide-react": "^1.96.0",
+    "pg": "^8.23.1",
+    "pyodide": "^314.0.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}

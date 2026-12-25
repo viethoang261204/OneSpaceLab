@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: onespace-app
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL # dán chuỗi kết nối Neon trong trang Render
+        sync: false
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD # tự đặt trong trang Render
+        sync: false
+      - key: SEED_DEMO # "1" = nạp học sinh giả khi database còn trống; đổi thành "0" khi dùng thật
+        value: "0"
