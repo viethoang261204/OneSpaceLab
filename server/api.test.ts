@@ -173,6 +173,13 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
     });
   });
 
+  test('tiến độ: mỗi phần chỉ tính một lần, đúng quyền xem', async () => {
+    const s = await student(id.lopA), at = (l: number, score: number, days: number) => db.query("insert into quiz_attempts(user_id,lesson_id,score,finished_at) values($1,$2,$3,now()-make_interval(days=>$4))", [s.id, l, score, days]);
+    const get = async () => { const p = await ok(as.gva('GET', `/teacher/students/${s.id}/progress`)); return { ...p, c: p.courses[0] }; }; let p = await get(); assert.deepEqual([p.c.done, p.c.percent, p.c.score, p.gain], [0, 0, null, null]);
+    await at(1, 40, 20); await at(1, 90, 2); await at(2, 70, 1); p = await get(); assert.deepEqual([p.c.done, p.c.week, p.gain, p.c.score], [2, 1, 50, 80]); assert.equal(p.c.percent, Math.round(200 / p.c.total)); assert.equal(p.c.weeks.length, 8); assert.equal(p.c.weeks[7], p.c.percent); assert.equal(p.c.weeks[0], 0); assert.equal(p.c.weeks[6], Math.round(100 / p.c.total));
+    assert.deepEqual([p.lessons[0].quizFirst, p.lessons[0].quiz], [40, 90]); assert.equal((await ok(as.gva('GET', `/teacher/classes/${id.lopA}/progress`))).find((x: any) => x.id === s.id).courses[0].done, 2);
+    await is(404, as.gvb('GET', `/teacher/students/${s.id}/progress`)); await is(404, as.gvb('GET', `/teacher/classes/${id.lopA}/progress`)); await is(403, as.gva('GET', '/progress')); await is(401, anon('GET', '/progress'));
+  });
   describe('mở bài', () => {
     const opened = async (c: Call, l: number) => (await ok(c('GET', '/lessons'))).find((x: any) => x.id === l);
     test('học sinh > lớp > tất cả > mặc định khoá', async () => {

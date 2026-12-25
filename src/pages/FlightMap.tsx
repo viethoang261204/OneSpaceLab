@@ -37,7 +37,7 @@ function nextStep(ls: LessonSummary[], staff: boolean, now: number): Next {
   if (fresh) return { lesson: fresh, text: `Chặng tiếp theo là bài ${fresh.id}: ${fresh.title}.`, to: `/bai/${fresh.id}`, cta: `Bắt đầu bài ${fresh.id}` };
   const soon = ls.filter((l) => !l.open && l.opensAt).sort((a, b) => a.opensAt!.localeCompare(b.opensAt!))[0];
   const wait = soon ? ` Bài ${soon.id} mở sau ${left(soon.opensAt!, now)}.` : '';
-  if (open.length) return { lesson: open.at(-1), text: `Em đã xong mọi bài đang mở, giỏi quá!${wait}`, to: '/tro-choi', cta: 'Chơi ôn bài' };
+  if (open.length) return { lesson: open.at(-1), text: `Em đã xong mọi bài đang mở, giỏi quá!${wait}`, to: '/tien-do', cta: 'Xem tiến độ' };
   return { text: soon ? `Tàu đang chờ lệnh cất cánh.${wait}` : 'Chưa có bài nào mở. Em đợi thầy cô mở bài đầu tiên nhé.' };
 }
 /** Thời gian còn lại, đọc được ngay: "2 ngày 5 giờ", "3 giờ 20 phút", "12 phút". */

@@ -6,7 +6,7 @@ import type { Db, Q, Row } from './db.ts';
 import { courseOf, grade, lessons, publicQuestion, solution } from './content.ts';
 import { attachUser, checkPassword, COOKIE, createSession, hashPassword, hashToken, HttpError, loginFailed, loginGate, loginOk, need, readToken } from './auth.ts';
 import { courseOpen, loadCourseRules, loadRules, resolveAccess } from './access.ts';
-import { marksFor, mean, reward, TODAY } from './progress.ts';
+import { marksFor, mean, progressFor, reward, TODAY } from './progress.ts';
 import { GAME_IDS } from '../shared/types.ts';
 import type { AnswerResult, CourseBoard, CourseSummary, GameId, LessonSummary, Me } from '../shared/types.ts';
 import { BADGES, COURSES, SKINS } from '../shared/catalog.ts';
@@ -66,6 +66,7 @@ export function createApp(db: Db, opts: { demo?: boolean; dist?: string } = {}) 
       return { id: l.id, course: courseOf(l), title: l.title, tagline: l.tagline, ...a, quizScore, th1, th2, score: mean([quizScore, th1, th2]), gameStars: m?.stars ?? 0, quizGoing: going.has(l.id), done: quizScore != null && th1 != null && th2 != null };
     });
   };
+  api.get('/progress', need('student'), async (q, r) => { r.json((await progressFor(db, [q.user]))[0]); });
   const openLesson = async (q: Request) => {
     const l = lessonOf(q.params.id);
     if (q.user.role === 'student' && !courseOpen(await loadCourseRules(db), q.user as any, courseOf(l))) throw new HttpError(403, 'Khóa học này chưa mở. Em đợi thầy cô mở nhé.');
@@ -208,6 +209,11 @@ export function createApp(db: Db, opts: { demo?: boolean; dist?: string } = {}) 
     const ss = await db.query("select * from users where class_id=$1 and role='student' order by name", [c.id]); const m = await marksFor(db, ss.map((s) => s.id));
     r.json({ class: c, lessons: [...lessons.values()].map((l) => ({ id: l.id, title: l.title })), rows: ss.map((s) => ({ id: s.id, name: s.name, username: s.username, stars: s.stars, lastActive: iso(s.last_active), lessons: Object.fromEntries([...lessons.keys()].map((l) => { const k = m.get(s.id + ':' + l); return [l, { score: k ? mean([k.quiz, k.th1, k.th2]) : null, quiz: k?.quiz ?? null, th1: k?.th1 ?? null, th2: k?.th2 ?? null, pending: k?.pending ?? 0 }]; })) })) });
   });
+  api.get('/teacher/classes/:id/progress', staff, async (q, r) => {
+    const c = (await classList(q.user)).find((x) => x.id === int(q.params.id)); if (!c) throw new HttpError(404, 'Không có lớp này.');
+    r.json(await progressFor(db, await db.query("select * from users where class_id=$1 and role='student' order by name", [c.id])));
+  });
+  api.get('/teacher/students/:id/progress', staff, async (q, r) => { r.json((await progressFor(db, [await myStudent(q, int(q.params.id))]))[0]); });
   /* Mở khóa học: giảng viên tự làm cho lớp mình và từng học sinh của mình. */
   const courseBoard = async (u: Row, id: number): Promise<CourseBoard> => {
     const c = (await classList(u)).find((x) => x.id === id); if (!c) throw new HttpError(404, 'Không có lớp này.');

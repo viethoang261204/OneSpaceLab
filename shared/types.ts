@@ -87,6 +87,10 @@ export interface CourseSummary { id: number; name: string; blurb: string; open: 
 export interface CourseRule { scope: 'class' | 'student'; scopeId: number; courseId: number; open: boolean }
 /** Bảng điều khiển khóa học của một lớp, cho giảng viên. */
 export interface CourseBoard { classId: number; courses: { id: number; name: string; lessons: number; byDefault: boolean }[]; students: { id: number; name: string; username: string; active: boolean }[]; rules: CourseRule[] }
+/** Một phần việc là ôn tập, thực hành 1 hoặc thực hành 2 của một bài. Tiến độ = số phần đã xong / tổng số phần của khóa. */
+export interface CourseProgress { id: number; name: string; done: number; total: number; percent: number; lessonsDone: number; lessons: number; score: number | null; week: number; /** % tích luỹ ở cuối 8 tuần gần nhất, tuần cuối kết thúc hôm nay */ weeks: number[] }
+export interface LessonProgress { id: number; course: number; title: string; quizFirst: number | null; quiz: number | null; th1: number | null; th2: number | null }
+export interface StudentProgress { id: number; name: string; username: string; lastActive: string | null; daysWeek: number; /** điểm ôn tập tăng trung bình ở những bài đã làm lại */ gain: number | null; courses: CourseProgress[]; lessons: LessonProgress[] }
 export interface LessonSummary {
   id: number; course: number; title: string; tagline: string; open: boolean; opensAt: string | null;
   quizScore: number | null; th1: number | null; th2: number | null;

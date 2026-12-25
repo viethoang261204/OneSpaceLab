@@ -83,7 +83,7 @@ function Workshop({ me }: { me: Me }) {
       </div>
       {!owned && lack > 0 && <div className="rw-save"><div className="rw-bar" role="progressbar" aria-label="Mảnh sao đã có" aria-valuemin={0} aria-valuemax={s.price} aria-valuenow={me.coins}><i style={{ width: me.coins / s.price * 100 + '%' }} /></div>
         <p>Em có {me.coins}, còn thiếu <b>{lack} mảnh sao</b>.</p></div>}
-      {worn ? null : !owned && lack > 0 ? <Link className="btn ring" to="/tro-choi">Chơi để kiếm thêm</Link>
+      {worn ? null : !owned && lack > 0 ? <Link className="btn ring" to="/">Học để kiếm thêm</Link>
         : <button className="btn" onClick={() => void paint()} disabled={busy}>{busy ? 'Đang sơn…' : owned ? 'Mặc màu này' : `Mua với ${s.price} mảnh sao`}</button>}
       {error && <p className="rw-err" role="alert">{error}</p>}
       <dl className="rw-wallet">

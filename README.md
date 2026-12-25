@@ -8,19 +8,21 @@ App làm bài tập và chơi trò chơi để ôn Python, dành cho học sinh 
 
 | | |
 |---|---|
-| ![Bản đồ bài học](docs/anh/bando.webp) | ![Khu trò chơi](docs/anh/trochoi.webp) |
+| ![Bản đồ bài học](docs/anh/bando.webp) | ![Trang tiến độ](docs/anh/tiendo.webp) |
 | ![Đấu trùm](docs/anh/trum.webp) | ![Viết code Python](docs/anh/code.webp) |
 
 ## Có gì trong app
 
 **Học sinh**
 - Khóa 1 – Python có 10 bài, từ `print` đến chương trình gọi AI.
-- Mỗi bài có phần ôn tập, hai bài thực hành viết code và các trò chơi.
+- Mỗi bài có phần ôn tập, hai bài thực hành viết code và vài trò chơi ôn lại đúng bài đó.
 - 8 trò chơi: Bắn thiên thạch, Ghép cặp vệ tinh, Lắp tên lửa, Phi công lập trình, Săn bọ, Cổng Đúng – Sai, Gõ code siêu tốc và Đấu trùm.
+- Trang tiến độ: đã đi bao nhiêu phần trăm khóa, biểu đồ 8 tuần, điểm từng phần và điểm tăng khi làm lại.
 - Sao, huy hiệu, chuỗi ngày học, bảng xếp hạng và màu sơn cho tàu Rô.
 
 **Giảng viên**
 - Sổ điểm của lớp, chấm bài và nhận xét từng em.
+- Tiến độ cả lớp: em nào đang chậm, tuần này ai học thêm, xuất ra Excel (CSV).
 - Mở khóa học cho cả lớp hoặc cho riêng từng em.
 
 **Admin**

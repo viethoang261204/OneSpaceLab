@@ -10,6 +10,7 @@ import { byName, download, gradebookCsv, lessonStats, mean, plain, rowAvg } from
 import type { Gradebook } from './teacher/data.ts';
 import { GradeTable } from './teacher/GradeTable.tsx';
 import { CoursePanel } from './teacher/CoursePanel.tsx';
+import { ProgressPanel } from './teacher/ProgressPanel.tsx';
 import { PendingList } from './teacher/PendingList.tsx';
 import '../styles/teacher.css';
 
@@ -18,7 +19,7 @@ export default function Teacher() {
   const classes = useApi<ClassInfo[]>('/teacher/classes'), pending = useApi<PendingItem[]>('/teacher/pending');
   const list = classes.data, cls = list?.find((c) => c.id === Number(params.get('lop'))) ?? list?.find((c) => c.students > 0) ?? list?.[0];
   const book = useApi<Gradebook>(cls ? `/teacher/classes/${cls.id}/gradebook` : null);
-  const muc = params.get('muc'), tab = muc === 'cho-cham' || muc === 'khoa-hoc' ? muc : 'so-diem';
+  const muc = params.get('muc'), tab = muc === 'cho-cham' || muc === 'khoa-hoc' || muc === 'tien-do' ? muc : 'so-diem';
   const set = (next: Record<string, string | null>, replace = true) => setParams((p) => { for (const [k, v] of Object.entries(next)) if (v) p.set(k, v); else p.delete(k); return p; }, { replace });
   const { reload: r1 } = pending, { reload: r2 } = book;
   useEffect(() => { const f = () => { r1(); r2(); }; addEventListener('focus', f); return () => removeEventListener('focus', f); }, [r1, r2]);
@@ -43,10 +44,11 @@ export default function Teacher() {
     </header>
     <nav className="gv-tabs" aria-label="Nội dung lớp học">
       <Link to={to(null)} aria-current={tab === 'so-diem' ? 'page' : undefined}>Sổ điểm</Link>
+      <Link to={to('tien-do')} aria-current={tab === 'tien-do' ? 'page' : undefined}>Tiến độ</Link>
       <Link to={to('cho-cham')} aria-current={tab === 'cho-cham' ? 'page' : undefined}>Chờ chấm {nPending > 0 && <b>{nPending}</b>}</Link>
       <Link to={to('khoa-hoc')} aria-current={tab === 'khoa-hoc' ? 'page' : undefined}>Mở khóa học</Link>
     </nav>
-    {tab === 'khoa-hoc' ? <CoursePanel key={cls.id} classId={cls.id} className={cls.name} /> : tab === 'so-diem' ? <>
+    {tab === 'tien-do' ? <ProgressPanel key={cls.id} classId={cls.id} className={cls.name} /> : tab === 'khoa-hoc' ? <CoursePanel key={cls.id} classId={cls.id} className={cls.name} /> : tab === 'so-diem' ? <>
       {book.error && <ErrorBox message={book.error} onRetry={book.reload} />}
       {book.loading && <Loading label="Đang tải sổ điểm" />}
       {g && <GradeTable key={cls.id} g={g} params={params} set={set} />}

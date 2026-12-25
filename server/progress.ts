@@ -1,5 +1,7 @@
-import type { Q } from './db.ts';
-import type { Reward } from '../shared/types.ts';
+import type { Q, Row } from './db.ts';
+import type { Reward, StudentProgress } from '../shared/types.ts';
+import { COURSES } from '../shared/catalog.ts';
+import { courseOf, lessons } from './content.ts';
 import { GAME_IDS } from '../shared/types.ts';
 export const TODAY = "(now() at time zone 'Asia/Ho_Chi_Minh')::date";
 
@@ -44,4 +46,30 @@ export async function marksFor(q: Q, ids: number[]) {
   for (const r of b) { const m = at(r.user_id, r.lesson_id); m[r.task === 1 ? 'th1' : 'th2'] = r.s; if (r.teacher_score == null) m.pending++; }
   for (const r of c) at(r.user_id, r.lesson_id).stars = r.s;
   return out;
+}
+
+const WEEKS = 8, WEEK = 7 * 864e5;
+/** Tiến độ của nhiều học sinh. Mỗi phần chỉ tính một lần, vào lúc em xong nó lần đầu. */
+export async function progressFor(q: Q, users: Row[]): Promise<StudentProgress[]> {
+  const ids = users.map((u) => u.id); if (!ids.length) return [];
+  const marks = await marksFor(q, ids), at = new Map<string, { lesson: number; at: number }[]>(), first = new Map<string, { first: number; best: number; n: number }>(), days = new Map<number, number>();
+  const push = (r: Row) => { const k = String(r.user_id), a = at.get(k) ?? []; a.push({ lesson: r.lesson_id, at: new Date(r.at).getTime() }); at.set(k, a); };
+  for (const r of await q.query('select user_id, lesson_id, min(finished_at) at, max(score) best, count(*)::int n, (array_agg(score order by finished_at, id))[1] first from quiz_attempts where finished_at is not null and user_id=any($1::int[]) group by 1,2', [ids])) { push(r); first.set(r.user_id + ':' + r.lesson_id, r as any); }
+  for (const r of await q.query('select user_id, lesson_id, task, min(created_at) at from submissions where user_id=any($1::int[]) group by 1,2,3', [ids])) push(r);
+  for (const r of await q.query(`select user_id, count(*)::int n from activity where user_id=any($1::int[]) and day>${TODAY}-7 group by 1`, [ids])) days.set(r.user_id, r.n);
+  const now = Date.now(), all = [...lessons.values()];
+  return users.map((u) => {
+    const mine = at.get(String(u.id)) ?? [], redone = all.map((l) => first.get(u.id + ':' + l.id)).filter((x) => x && x.n > 1);
+    return {
+      id: u.id, name: u.name, username: u.username, lastActive: u.last_active ? new Date(u.last_active).toISOString() : null, daysWeek: days.get(u.id) ?? 0,
+      gain: redone.length ? Math.round(redone.reduce((n, x) => n + x!.best - x!.first, 0) / redone.length) : null,
+      courses: COURSES.flatMap((c) => {
+        const ls = all.filter((l) => courseOf(l) === c.id); if (!ls.length) return [];
+        const total = ls.length * 3, set = new Set(ls.map((l) => l.id)), times = mine.filter((x) => set.has(x.lesson)).map((x) => x.at), upTo = (t: number) => times.filter((x) => x <= t).length;
+        const parts = ls.map((l) => { const m = marks.get(u.id + ':' + l.id); return [m?.quiz, m?.th1, m?.th2]; });
+        return [{ id: c.id, name: c.name, done: times.length, total, percent: Math.round(times.length / total * 100), lessonsDone: parts.filter((p) => p.every((x) => x != null)).length, lessons: ls.length, score: mean(parts.map(mean)), week: times.length - upTo(now - WEEK), weeks: Array.from({ length: WEEKS }, (_, i) => Math.round((i === WEEKS - 1 ? times.length : upTo(now - (WEEKS - 1 - i) * WEEK)) / total * 100)) }];
+      }),
+      lessons: all.map((l) => { const k = u.id + ':' + l.id, m = marks.get(k); return { id: l.id, course: courseOf(l), title: l.title, quizFirst: first.get(k)?.first ?? null, quiz: m?.quiz ?? null, th1: m?.th1 ?? null, th2: m?.th2 ?? null }; }),
+    };
+  });
 }
