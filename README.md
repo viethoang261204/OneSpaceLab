@@ -2,6 +2,8 @@
 
 App làm bài tập và chơi trò chơi để ôn Python, dành cho học sinh khoảng lớp 5–8. Mỗi bài học là một hành tinh: em ôn tập, viết code chạy thật ngay trong trình duyệt, rồi đấu trùm để kiếm sao và gem.
 
+**Xem trên web:** https://viethoang261204.github.io/OneSpaceLab/ (chạy hoàn toàn trong trình duyệt, dữ liệu chỉ lưu trên máy người xem).
+
 ![Trang chọn khóa học](docs/anh/khoa.webp)
 
 | | |
@@ -86,6 +88,7 @@ Code Python của học sinh chạy bằng [Pyodide](https://pyodide.org) ngay t
 | `npm run content` | Kiểm tra nội dung bài học, cả hai ngôn ngữ |
 | `npm run i18n` | Tìm câu chưa dịch sang tiếng Anh |
 | `npm run build` rồi `npm start` | Chạy như trên máy chủ thật |
+| `npm run build:pages` | Đóng gói bản GitHub Pages vào `dist-pages/`, đẩy lên nhánh `gh-pages` |
 
 ---
 

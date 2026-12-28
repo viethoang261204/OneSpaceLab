@@ -11,6 +11,7 @@
     "dev:api": "node --watch server/index.ts",
     "dev:web": "vite",
     "build": "node scripts/copy-pyodide.mjs && vite build",
+    "build:pages": "node scripts/copy-pyodide.mjs && vite build --config pages/vite.config.ts",
     "start": "node server/index.ts",
     "check": "tsc --noEmit",
     "content": "node scripts/check-content.ts && node scripts/check-content.ts --en",

@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react';
 import { apply, scan } from './i18n/scan.ts';
 
 /** Code viết tiếng Việt như thường, plugin này bọc từng câu bằng hàm dịch. Bản dịch ở i18n/en.json. */
-function i18n(): Plugin {
+export function i18n(): Plugin {
   const file = new URL('./i18n/en.json', import.meta.url);
   return { name: 'os-i18n', enforce: 'pre', transform(code, id) {
     const path = id.split('?')[0].replaceAll('\\', '/'); if (!/\/(src|shared)\/.*\.tsx?$/.test(path) || /node_modules|worker\.ts$|lib\/(i18n|cert-text)\.ts$/.test(path)) return;
