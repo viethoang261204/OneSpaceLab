@@ -8,5 +8,10 @@ a.kh-card:hover img { scale: 1.04; }
 .kh-txt .btn { margin-top: 10px; }
 .kh-bar { width: 100%; height: 12px; margin-top: 6px; border-radius: 99px; background: var(--hull); overflow: hidden; } .kh-bar i { display: block; height: 100%; border-radius: 99px; background: var(--ring); }
 .kh-num b { color: #fff; }
-.kh-card.off img { filter: grayscale(.85) brightness(.5); } .kh-lock { position: absolute; inset: 0; margin: auto; width: 88px; height: 88px; display: grid; place-items: center; border-radius: 50%; border: 6px solid var(--ring); background: var(--deep); }
-@media (max-width: 760px) { .kh-list { gap: 18px; } .kh-txt { padding: 18px 20px 24px; } .kh-txt strong { font-size: 1.6rem; } }
+.kh-list li:only-child .kh-card { grid-template: auto / minmax(0, 1.1fr) minmax(0, 1fr); } .kh-list li:only-child .kh-txt { align-content: center; padding: 28px 40px; } .kh-list li:only-child .kh-txt strong { font-size: 2.5rem; }
+.kh-mon { display: flex; flex-wrap: wrap; gap: 8px; } .kh-mon button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--foam); font-weight: 600; } .kh-mon [aria-pressed=true] { background: var(--deep); color: #fff; }
+.kh-later { display: grid; gap: 16px; margin-top: 14px; } .kh-later ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 20px; }
+.kh-later li { display: grid; gap: 10px; align-content: start; } .kh-later .kh-art { border-radius: 20px; } .kh-later img { filter: saturate(.55) brightness(.62); } .kh-later li > div { display: grid; padding: 0 4px; } .kh-later b { font-weight: 600; } .kh-later li > div span { font-size: .92rem; color: var(--ink-2); } .kh-later > p { margin-top: -10px; color: var(--ink-2); }
+.kh-lock { position: absolute; inset: 0; margin: auto; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; border: 4px solid var(--ring); background: var(--deep); color: #fff; }
+@media (max-width: 860px) { .kh-list li:only-child .kh-card { grid-template: auto 1fr / minmax(0, 1fr); } }
+@media (max-width: 760px) { .kh-list { gap: 18px; } .kh-txt, .kh-list li:only-child .kh-txt { padding: 18px 20px 24px; } .kh-txt strong, .kh-list li:only-child .kh-txt strong { font-size: 1.6rem; } .kh-later ul { grid-template-columns: 1fr 1fr; gap: 16px; } }

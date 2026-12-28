@@ -1,3 +1,4 @@
+import { LANG } from '../lib/i18n.ts';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { SKINS } from '../../shared/catalog.ts';
@@ -159,7 +160,7 @@ export function Game({ data, skin, onFinish }: GameProps) {
       const live = g.focused || !!g.over;
       const a = scene.step(live ? dt : 0, { p: g.done / g.total, ghost: Math.min(1, g.time / g.ghostAt), thrust: g.started ? Math.min(1, g.streak / STEADY) : -1, sputter: g.sputter, burst: g.burst, over: g.over });
       if (live) g.sputter = Math.max(0, g.sputter - dt); g.burst = 0;
-      const t = `${LAYERS.findLast((l) => a >= l[0])![1]}: ${km(a) < 10 ? km(a).toFixed(1).replace('.', ',') : Math.round(km(a))} km`; if (t !== label && place.current) place.current.textContent = label = t;
+      const t = `${LAYERS.findLast((l) => a >= l[0])![1]}: ${km(a) < 10 ? km(a).toFixed(1).replace('.', LANG === 'en' ? '.' : ',') : Math.round(km(a))} km`; if (t !== label && place.current) place.current.textContent = label = t;
       if (g.over && !g.sent && now - g.overAt > (g.over === 'win' ? 2600 : 3200)) { g.sent = true; finish.current(result(g)); }
     };
     id = requestAnimationFrame(loop); return () => { cancelAnimationFrame(id); scene.end(); };

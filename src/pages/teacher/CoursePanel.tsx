@@ -18,7 +18,7 @@ export function CoursePanel({ classId, className }: { classId: number; className
     const klass = ruleOf('class', classId, c.id) ?? c.byDefault, own = data.students.filter((s) => ruleOf('student', s.id, c.id) !== undefined).length;
     const inside = data.students.filter((s) => ruleOf('student', s.id, c.id) ?? klass).length;
     return <section key={c.id} className="panel" aria-labelledby={'kh' + c.id}>
-      <header><div><h2 id={'kh' + c.id}>{c.name}</h2><p>{c.lessons ? `${c.lessons} bài học` : 'Chưa có bài học. Mở trước cũng được, bài sẽ hiện khi có.'}</p></div>
+      <header><div><h2 id={'kh' + c.id}>{c.name}</h2><p>{c.lessons ? `${c.lessons} bài học` : 'Chưa có bài học'}</p></div>
         <label className="gv-course-sw"><span>{klass ? <LockOpen size={18} aria-hidden /> : <Lock size={18} aria-hidden />}{klass ? 'Đang mở cho lớp' : 'Đang khoá với lớp'}</span>
           <input type="checkbox" role="switch" className="switch" aria-label={`Mở ${c.name} cho lớp ${className}`} checked={klass} disabled={busy} onChange={(e) => void save(c.id, e.target.checked, `Đã ${e.target.checked ? 'mở' : 'khoá'} ${c.name} cho lớp ${className}.`)} /></label></header>
       <details><summary>{inside}/{data.students.length} em vào được{own > 0 && `, ${own} em đặt riêng`}</summary>

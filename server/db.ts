@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import pg from 'pg';
-// Có DATABASE_URL (Neon) thì dùng Postgres thật; không có thì chạy Postgres nhúng (PGlite) để dùng thử ngay.
+// Có DATABASE_URL (Neon) thì dùng Postgres thật; không có thì chạy Postgres nhúng (PGlite) để chạy ngay trên máy.
 export type Row = Record<string, any>;
 export interface Q { query(sql: string, params?: unknown[]): Promise<Row[]> }
 export interface Db extends Q { exec(sql: string): Promise<void>; tx<T>(fn: (q: Q) => Promise<T>): Promise<T>; close(): Promise<void> }
@@ -61,20 +61,37 @@ create table if not exists quiz_attempts (
   id serial primary key, user_id int not null references users(id) on delete cascade, lesson_id int not null,
   answers jsonb not null default '{}', score int, created_at timestamptz not null default now(), finished_at timestamptz);
 create index if not exists quiz_user on quiz_attempts(user_id, lesson_id);
+-- teacher_score, comment, graded_by, graded_at: từ hồi thầy cô còn chấm tay. App không dùng nữa, giữ cột để không mất dữ liệu cũ.
 create table if not exists submissions (
   id serial primary key, user_id int not null references users(id) on delete cascade, lesson_id int not null, task int not null,
   code text not null, passed int not null, total int not null, auto_score int not null, teacher_score int, comment text,
   graded_by int references users(id) on delete set null, graded_at timestamptz, created_at timestamptz not null default now());
+-- Đề em làm bằng tiếng nào thì sau này chấm lại bằng bộ kiểm tra tiếng đó.
+alter table submissions add column if not exists lang text not null default 'vi';
 create index if not exists sub_user on submissions(user_id, lesson_id, task, id desc);
 create table if not exists game_scores (
   user_id int not null references users(id) on delete cascade, lesson_id int not null, game_id text not null,
   best int not null, stars int not null, plays int not null default 1, updated_at timestamptz not null default now(),
   primary key (user_id, lesson_id, game_id));
-create table if not exists activity (user_id int not null references users(id) on delete cascade, day date not null, primary key (user_id, day));
+create table if not exists badges (user_id int not null references users(id) on delete cascade, badge text not null, at timestamptz not null default now(), primary key (user_id, badge));
+create table if not exists activity (user_id int not null references users(id) on delete cascade, day date not null, stars int not null default 0, primary key (user_id, day));
+alter table activity add column if not exists stars int not null default 0;
 create table if not exists feedback (
   id serial primary key, user_id int not null references users(id) on delete cascade, topic text not null, title text not null,
   status text not null default 'moi', created_at timestamptz not null default now());
 create table if not exists feedback_messages (
   id serial primary key, feedback_id int not null references feedback(id) on delete cascade, user_id int references users(id) on delete set null,
   body text not null, at timestamptz not null default now());
+-- Dự án cuối khóa: mỗi em một dự án cho mỗi khóa. note: lời nhắn của thầy cô ở lần duyệt gần nhất.
+create table if not exists projects (
+  id serial primary key, user_id int not null references users(id) on delete cascade, course_id int not null,
+  title text not null default '', summary text not null default '', code text not null default '', link text not null default '',
+  status text not null default 'nhap' check (status in ('nhap','cho-duyet','can-sua','dat')), note text not null default '',
+  reviewed_by int references users(id) on delete set null, reviewed_at timestamptz, submitted_at timestamptz,
+  updated_at timestamptz not null default now(), created_at timestamptz not null default now(), unique (user_id, course_id));
+-- Không có dòng nào cho lớp = tự mở khi em học xong mọi bài của khóa.
+create table if not exists project_rules (class_id int not null references classes(id) on delete cascade, course_id int not null, open boolean not null, primary key (class_id, course_id));
+create table if not exists certificates (
+  id serial primary key, user_id int not null references users(id) on delete cascade, course_id int not null,
+  given_by int references users(id) on delete set null, at timestamptz not null default now(), unique (user_id, course_id));
 `;

@@ -15,7 +15,7 @@
 .pr-sample { padding: 14px 16px; border-radius: var(--r-m); background: var(--deep); color: #e6f3ff; font-size: .92rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; } .pr-sample b { color: var(--sun); font-weight: 500; }
 .pr-hints { display: grid; gap: 8px; counter-reset: h; } .pr-hints:empty { display: none; } .pr-hints li { padding: 10px 14px; border-radius: var(--r-s); background: var(--warn-soft); animation: up .35s var(--ease); }
 .pr-hint-btn { justify-self: start; min-height: 44px; }
-.pr-last { padding-top: 22px; border-top: 2px solid var(--line); } .pr-last-score .tag { font-size: 1rem; margin-right: 4px; } .pr-last blockquote { margin: 0; padding: 12px 16px; border-radius: var(--r-m); background: var(--ice); white-space: pre-wrap; } .pr-last footer { margin-top: 6px; font-weight: 600; font-size: .92rem; }
+.pr-last { padding-top: 22px; border-top: 2px solid var(--line); } .pr-last-score .tag { font-size: 1rem; margin-right: 4px; }
 
 .pr-work { grid-area: work; min-height: 0; min-width: 0; display: flex; flex-direction: column; margin-left: 12px; background: var(--deep); border-top-left-radius: var(--r-l); overflow: hidden; color: var(--on-deep); }
 .pr-file { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 18px; padding: 6px 10px 6px 24px; font-size: .9rem; color: var(--on-deep-2); border-bottom: 1px solid var(--hull); } .pr-file > b { font-family: var(--mono); font-weight: 500; color: #fff; }
@@ -58,3 +58,5 @@
   .pr-actions { margin: 0; border-radius: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hull); } .pr-actions .btn { flex: 1; padding-inline: .7em; white-space: nowrap; } .pr-actions .btn:last-child:not(:first-child) { flex: 1.6; }
   .pr-file { padding: 2px 4px 2px 16px; } .pr-file > b, .pr-saved:not(.bad) { display: none; } .pr-reset { margin-left: auto; } .pr-keys { display: none; } .pr-term, .pr-checks { padding-inline: 16px; } .pr-views { padding-inline: 8px; } .pr-done { gap: 14px; } .pr-done > svg { width: 90px; }
 }
+/* Dòng nhắc phím tự xuống dòng, chữ trên nút thì không. */
+.pr-actions .btn { flex-shrink: 0; white-space: nowrap; }

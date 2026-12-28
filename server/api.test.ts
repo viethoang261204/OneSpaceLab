@@ -5,10 +5,9 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { openDb, SCHEMA } from './db.ts';
 import type { Db } from './db.ts';
-import { lessons } from './content.ts';
+import { english, lessons } from './content.ts';
 import { hashPassword } from './auth.ts';
 import { createApp } from './app.ts';
-import { seedDemo } from './seed.ts';
 import type { AnswerValue, GameData, LessonContent, Question } from '../shared/types.ts';
 
 /* ---------- Nội dung bài giả: không phụ thuộc content/ ---------- */
@@ -30,6 +29,7 @@ const lesson = (id: number): LessonContent => ({
   ],
 });
 for (let i = 1; i <= 10; i++) lessons.set(i, lesson(i));
+english.set(1, { ...lesson(1), title: 'Lesson one', questions: QUESTIONS.map((q) => q.kind === 'order' ? { ...q, prompt: 'Order', lines: ['b = 1', 'if b:', '    print(b)', 'print("y")'] } : { ...q, prompt: 'English' }) });
 
 let suites = 0;
 
@@ -81,6 +81,7 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
   const login = async (username: string, password = 'matkhau1') => { const r = await anon('POST', '/login', { username, password }); assert.equal(r.status, 200, r.text); return caller(r.cookie); };
   /** Tạo học sinh mới tinh để các bài test không ảnh hưởng nhau. */
   const student = async (cls: number | null = id.lopA) => { const username = mark + ++n; const [u] = await db.query("insert into users(username,name,role,pass,class_id) values($1,$2,'student',$3,$4) returning id", [username, 'Học sinh ' + n, pass, cls]); return { id: u.id as number, username, call: await login(username) }; };
+  const teacher = async () => { const username = mark + 'gv' + ++n; await db.query("insert into users(username,name,role,pass) values($1,$2,'teacher',$3)", [username, 'Cô ' + n, pass]); const [u] = await db.query('select id from users where username=$1', [username]); return { id: u.id as number, username, call: await login(username) }; };
   const access = async (body: object) => { const r = await as.admin('PUT', '/admin/access', body); assert.equal(r.status, 200, r.text); return r; };
   const ok = async (p: Promise<Res>) => { const r = await p; assert.equal(r.status, 200, r.text); return r.body; };
   const is = async (status: number, p: Promise<Res>, note = '') => { const r = await p; assert.equal(r.status, status, `${note} ${r.text}`); assert.equal(typeof r.body?.error, 'string'); return r; };
@@ -114,32 +115,34 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
       const s = await student(); await db.query("update sessions set expires_at=now()-interval '1 minute' where user_id=$1", [s.id]); await is(401, s.call('GET', '/lessons')); await is(401, caller('os_session=abc')('GET', '/lessons'));
     });
     test('đổi mật khẩu: cần mật khẩu cũ, đăng xuất máy khác, giữ máy này', async () => {
-      const s = await student(), other = await login(s.username);
+      const s = await teacher(), other = await login(s.username);
       await is(400, s.call('POST', '/me/password', { current: 'sai', next: 'matkhau2' })); await is(400, s.call('POST', '/me/password', { current: 'matkhau1', next: '123' }));
-      await db.query('update users set must_change=true where id=$1', [s.id]); assert.equal((await ok(s.call('POST', '/me/password', { current: 'matkhau1', next: 'matkhau2' }))).mustChangePassword, false);
-      await ok(s.call('GET', '/lessons')); await is(401, other('GET', '/lessons')); await is(401, anon('POST', '/login', { username: s.username, password: 'matkhau1' })); await login(s.username, 'matkhau2');
+      await db.query('update users set must_change=true where id=$1', [s.id]); await is(400, s.call('POST', '/me/password', { next: 'matkhau1' }), 'trùng mật khẩu được cấp'); assert.equal((await ok(s.call('POST', '/me/password', { next: 'matkhau2' }))).mustChangePassword, false); await is(400, s.call('POST', '/me/password', { next: 'matkhau3' }), 'đổi lần sau phải có mật khẩu đang dùng');
+      await ok(s.call('GET', '/feedback')); await is(401, other('GET', '/feedback')); await is(401, anon('POST', '/login', { username: s.username, password: 'matkhau1' })); await login(s.username, 'matkhau2');
+    });
+    test('học sinh không đổi mật khẩu, không bao giờ bị bắt đổi', async () => {
+      const s = await student(); await db.query('update users set must_change=true where id=$1', [s.id]); assert.equal((await ok(s.call('GET', '/me'))).mustChangePassword, false);
+      await is(403, s.call('POST', '/me/password', { current: 'matkhau1', next: 'matkhau2' })); await login(s.username);
     });
   });
 
   describe('phân quyền', () => {
-    const TEACHER: [string, string, object?][] = [['GET', '/teacher/classes'], ['GET', '/teacher/classes/1/gradebook'], ['GET', '/teacher/pending'], ['GET', '/teacher/students/1/lessons/1'], ['POST', '/teacher/submissions/1/grade', { score: 100 }], ['POST', '/feedback/1/status', { status: 'da-xong' }]];
+    const TEACHER: [string, string, object?][] = [['GET', '/teacher/classes'], ['GET', '/teacher/classes/1/gradebook'], ['GET', '/teacher/students/1/lessons/1'], ['GET', '/teacher/classes/1/projects'], ['PUT', '/teacher/classes/1/projects', { open: true }], ['GET', '/teacher/students/1/projects/1'], ['POST', '/teacher/students/1/projects/1/review', {}], ['POST', '/teacher/students/1/projects/1/certificate', { give: true }], ['POST', '/feedback/1/status', { status: 'da-xong' }]];
     const ADMIN: [string, string, object?][] = [['GET', '/admin/overview'], ['GET', '/admin/users'], ['POST', '/admin/users', {}], ['PATCH', '/admin/users/1', {}], ['GET', '/admin/classes'], ['POST', '/admin/classes', {}], ['PATCH', '/admin/classes/1', {}], ['GET', '/admin/access'], ['PUT', '/admin/access', {}], ['PUT', '/admin/games/boss', { enabled: true }]];
     test('chưa đăng nhập: 401 ở mọi nơi', async () => {
-      for (const [m, p, b] of [...TEACHER, ...ADMIN, ['GET', '/lessons'], ['GET', '/lessons/1'], ['POST', '/lessons/1/quiz/start', {}], ['POST', '/shop/do-hoodie', {}], ['GET', '/leaderboard'], ['GET', '/feedback'], ['GET', '/certificates'], ['GET', '/shop'], ['POST', '/look', {}], ['POST', '/me/password', {}]] as [string, string, object?][]) await is(401, anon(m, p, b), m + p);
+      for (const [m, p, b] of [...TEACHER, ...ADMIN, ['GET', '/lessons'], ['GET', '/lessons/1'], ['POST', '/lessons/1/quiz/start', {}], ['POST', '/shop/do-hoodie', {}], ['GET', '/feedback'], ['GET', '/rewards'], ['GET', '/shop'], ['POST', '/look', {}], ['GET', '/projects'], ['PUT', '/projects/1', {}], ['POST', '/projects/1/submit', {}], ['GET', '/certificates/1'], ['POST', '/me/password', {}]] as [string, string, object?][]) await is(401, anon(m, p, b), m + p);
     });
     test('học sinh không vào khu giảng viên, admin; giảng viên không vào khu admin', async () => {
       const s = await student(); for (const [m, p, b] of [...TEACHER, ...ADMIN]) await is(403, s.call(m, p, b), m + p); for (const [m, p, b] of ADMIN) await is(403, as.gva(m, p, b), m + p);
       await is(403, as.gva('POST', '/shop/do-hoodie', {}));
     });
-    test('giảng viên chỉ thấy và chấm lớp mình', async () => {
+    test('giảng viên chỉ thấy lớp mình, và không sửa được điểm máy chấm', async () => {
       const s = await student(id.lopB); const sub = (await ok(s.call('POST', '/lessons/1/practice/1', { code: 'print(1)', passed: 2 }))).submission;
       assert.deepEqual((await ok(as.gva('GET', '/teacher/classes'))).map((c: any) => c.id), [id.lopA]);
-      await is(404, as.gva('GET', `/teacher/classes/${id.lopB}/gradebook`)); await is(404, as.gva('GET', `/teacher/students/${s.id}/lessons/1`)); await is(404, as.gva('POST', `/teacher/submissions/${sub.id}/grade`, { score: 0 }));
-      assert.ok(!(await ok(as.gva('GET', '/teacher/pending'))).some((p: any) => p.studentId === s.id)); assert.ok((await ok(as.gvb('GET', '/teacher/pending'))).some((p: any) => p.submissionId === sub.id));
-      const free = await student(null); const sub2 = (await ok(free.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 0 }))).submission; await is(404, as.gva('POST', `/teacher/submissions/${sub2.id}/grade`, { score: 0 }), 'học sinh không lớp');
-      const g = await ok(as.gvb('POST', `/teacher/submissions/${sub.id}/grade`, { score: 40, comment: 'Em thử lại nhé' })); assert.equal(g.teacherScore, 40); assert.equal(g.commentBy, 'gvb');
-      const d = await ok(s.call('GET', '/lessons/1')); assert.equal(d.th1, 40); assert.equal(d.comments[0].text, 'Em thử lại nhé'); // điểm thầy cô thay điểm máy
-      const row = (await ok(as.gvb('GET', `/teacher/classes/${id.lopB}/gradebook`))).rows.find((r: any) => r.id === s.id); assert.deepEqual(row.lessons[1], { score: 40, quiz: null, th1: 40, th2: null, pending: 0 });
+      await is(404, as.gva('GET', `/teacher/classes/${id.lopB}/gradebook`)); await is(404, as.gva('GET', `/teacher/students/${s.id}/lessons/1`));
+      const free = await student(null); await is(404, as.gva('GET', `/teacher/students/${free.id}/lessons/1`), 'học sinh không lớp');
+      await is(404, as.gvb('POST', `/teacher/submissions/${sub.id}/grade`, { score: 100 })); assert.equal((await ok(s.call('GET', '/lessons/1'))).th1, 50);
+      const row = (await ok(as.gvb('GET', `/teacher/classes/${id.lopB}/gradebook`))).rows.find((r: any) => r.id === s.id); assert.deepEqual(row.lessons[1], { score: 50, quiz: null, th1: 50, th2: null });
       await ok(as.gvb('GET', `/teacher/students/${s.id}/lessons/1`)); await ok(as.admin('GET', `/teacher/students/${s.id}/lessons/1`)); await is(404, as.admin('GET', `/teacher/students/${id.gva}/lessons/1`));
     });
     test('góp ý: chỉ người gửi, giảng viên của lớp và admin', async () => {
@@ -155,11 +158,12 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
     const list = async (c: Call) => (await ok(c('GET', '/courses'))).map((x: any) => x.open);
     const put = (c: Call, cls: number, body: object) => c('PUT', `/teacher/classes/${cls}/courses`, body);
     test('mặc định chỉ mở Khóa 1; học sinh > lớp > mặc định', async () => {
-      const s = await student(), mate = await student(), other = await student(id.lopB); assert.deepEqual(await list(s.call), [true, false]); assert.deepEqual(await list(as.gva), [true, true]);
-      await ok(put(as.gva, id.lopA, { courseId: 2, open: true })); assert.deepEqual(await list(s.call), [true, true]); assert.deepEqual(await list(other.call), [true, false]);
-      await ok(put(as.gva, id.lopA, { courseId: 2, open: false, studentId: s.id })); assert.deepEqual([await list(s.call), await list(mate.call)], [[true, false], [true, true]]);
-      await ok(put(as.gva, id.lopA, { courseId: 2, open: null, studentId: s.id })); assert.deepEqual(await list(s.call), [true, true]);
-      await ok(put(as.admin, id.lopA, { courseId: 2, open: null })); assert.deepEqual(await list(s.call), [true, false]);
+      const two = async (c: any) => { const l = await list(c); assert.equal(l.length, 6); assert.ok(l.slice(2).every((o: boolean) => o === l[2])); return l.slice(0, 2); };
+      const s = await student(), mate = await student(), other = await student(id.lopB); assert.deepEqual(await two(s.call), [true, false]); assert.deepEqual(await two(as.gva), [true, true]);
+      await ok(put(as.gva, id.lopA, { courseId: 2, open: true })); assert.deepEqual(await two(s.call), [true, true]); assert.deepEqual(await two(other.call), [true, false]);
+      await ok(put(as.gva, id.lopA, { courseId: 2, open: false, studentId: s.id })); assert.deepEqual([await two(s.call), await two(mate.call)], [[true, false], [true, true]]);
+      await ok(put(as.gva, id.lopA, { courseId: 2, open: null, studentId: s.id })); assert.deepEqual(await two(s.call), [true, true]);
+      await ok(put(as.admin, id.lopA, { courseId: 2, open: null })); assert.deepEqual(await two(s.call), [true, false]);
     });
     test('khoá Khóa 1 thì không vào được bài nào bên trong', async () => {
       const s = await student(); await ok(put(as.gva, id.lopA, { courseId: 1, open: false, studentId: s.id }));
@@ -243,8 +247,8 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
     });
     test('bấm bắt đầu nhiều lần cùng lúc vẫn chỉ một lượt làm', async () => { const s = await student(); const rs = await Promise.all(Array.from({ length: 5 }, () => ok(s.call('POST', '/lessons/1/quiz/start', {})))); assert.equal(new Set(rs.map((r) => r.attemptId)).size, 1); });
     test('chỉ thưởng khi tiến bộ; nộp song song không nhân đôi', async () => {
-      const s = await student(); const a = await quiz(s.call, 1, ['q1', 'q2', 'q3']); assert.equal(a.score, 50); assert.deepEqual([a.reward.stars, a.reward.coins], [5, 10]); assert.deepEqual(a.reward.newCerts, []);
-      assert.deepEqual((await ok(s.call('POST', '/lessons/1/quiz/finish', {}))).reward, { stars: 0, coins: 0, newCerts: [] });
+      const s = await student(); const a = await quiz(s.call, 1, ['q1', 'q2', 'q3']); assert.equal(a.score, 50); assert.deepEqual([a.reward.stars, a.reward.coins], [5, 10]); assert.deepEqual(a.reward.newBadges, []);
+      assert.deepEqual((await ok(s.call('POST', '/lessons/1/quiz/finish', {}))).reward, { stars: 0, coins: 0, newBadges: [] });
       const worse = await quiz(s.call, 1, ['q1', 'q2', 'q3', 'q4']); assert.equal(worse.reward.stars, 0); assert.equal((await ok(s.call('GET', '/lessons/1'))).quizScore, 50, 'giữ điểm cao nhất');
       await ok(s.call('POST', '/lessons/1/quiz/start', { restart: true })); for (const q of QUESTIONS) await ok(s.call('POST', '/lessons/1/quiz/answer', { questionId: q.id, value: RIGHT[q.id] }));
       const rs = await Promise.all(Array.from({ length: 5 }, () => ok(s.call('POST', '/lessons/1/quiz/finish', {})))); assert.equal(rs.reduce((p, r) => p + r.reward.stars, 0), 5); assert.deepEqual(await wallet(s.call), [10, 20]);
@@ -253,14 +257,24 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
 
   describe('thực hành và trò chơi', () => {
     test('thực hành: thưởng phần tiến bộ, song song không nhân đôi, prompt do server chấm', async () => {
-      const s = await student(); const a = await ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 2 })); assert.deepEqual([a.submission.autoScore, a.reward.stars, a.reward.coins], [50, 5, 10]);
+      const s = await student(); const a = await ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 2 })); assert.deepEqual([a.submission.score, a.reward.stars, a.reward.coins], [50, 5, 10]);
       const rs = await Promise.all(Array.from({ length: 5 }, () => ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 999 })))); assert.ok(rs.every((r) => r.submission.passed === 4)); assert.equal(rs.reduce((p, r) => p + r.reward.stars, 0), 5); assert.deepEqual(await wallet(s.call), [10, 20]);
-      assert.equal((await ok(s.call('POST', '/lessons/1/practice/2', { code: 'mật khẩu', passed: 2 }))).submission.autoScore, 0); assert.equal((await ok(s.call('POST', '/lessons/1/practice/2', { code: 'Em là ROBOT' }))).submission.autoScore, 100);
+      assert.equal((await ok(s.call('POST', '/lessons/1/practice/2', { code: 'mật khẩu', passed: 2 }))).submission.score, 0); assert.equal((await ok(s.call('POST', '/lessons/1/practice/2', { code: 'Em là ROBOT' }))).submission.score, 100);
       const d = await ok(s.call('GET', '/lessons/1')); assert.equal(d.submissions.length, 2); await is(404, s.call('POST', '/lessons/1/practice/3', { code: 'x', passed: 1 }));
     });
+    test('thực hành: đạt hết kiểm tra mới là xong, giữ lần cao nhất', async () => {
+      const s = await student(); await ok(s.call('POST', '/lessons/1/quiz/start', {})); for (const q of QUESTIONS) await ok(s.call('POST', '/lessons/1/quiz/answer', { questionId: q.id, value: RIGHT[q.id] })); await ok(s.call('POST', '/lessons/1/quiz/finish', {}));
+      const send = async (task: number, body: object) => (await ok(s.call('POST', '/lessons/1/practice/' + task, body))).submission, at = async () => { const d = await ok(s.call('GET', '/lessons/1')), p = (await ok(s.call('GET', '/progress'))).courses[0]; return [d.th1, d.th2, d.done, p.done, p.lessonsDone]; };
+      await send(2, { code: 'Em là ROBOT' }); await send(1, { code: 'hai', passed: 2 }); assert.deepEqual(await at(), [50, 100, false, 2, 0]);
+      await send(1, { code: 'mot', passed: 1 }); let one = (await ok(s.call('GET', '/lessons/1'))).submissions[0]; assert.deepEqual([one.code, one.score, one.tries], ['hai', 50, 2]);
+      assert.equal((await send(1, { code: 'du', passed: 4 })).tries, 3); assert.deepEqual(await at(), [100, 100, true, 3, 1]);
+      await send(1, { code: 'hong', passed: 0 }); assert.deepEqual(await at(), [100, 100, true, 3, 1]); one = (await ok(s.call('GET', '/lessons/1'))).submissions[0]; assert.deepEqual([one.code, one.tries], ['du', 4]);
+      // "Chạy là đúng" chỉ tính bài đạt ngay lần nộp đầu: bài 2 có, bài 1 không.
+      assert.deepEqual((await ok(s.call('GET', '/rewards'))).got.map((b: any) => b.id).filter((b: string) => /^(clean|code|lessons)/.test(b)).sort(), ['clean:1', 'code:1', 'lessons:1']);
+    });
     test('trò chơi: sao theo điểm, chỉ thưởng sao mới, song song không nhân đôi', async () => {
-      const s = await student(); assert.deepEqual((await ok(s.call('POST', '/lessons/1/games/boss', { score: 39 }))).reward, { stars: 0, coins: 0, newCerts: [] });
-      const a = await ok(s.call('POST', '/lessons/1/games/boss', { score: 70 })); assert.deepEqual([a.stars, a.isBest, a.reward.stars, a.reward.coins], [2, true, 4, 10]);
+      const s = await student(); assert.deepEqual((await ok(s.call('POST', '/lessons/1/games/boss', { score: 39 }))).reward, { stars: 0, coins: 0, newBadges: [] });
+      const a = await ok(s.call('POST', '/lessons/1/games/boss', { score: 70 })); assert.deepEqual([a.stars, a.isBest, a.reward.stars, a.reward.coins], [2, true, 4, 10]); assert.deepEqual(a.reward.newBadges, ['boss:1']);
       const rs = await Promise.all(Array.from({ length: 6 }, () => ok(s.call('POST', '/lessons/1/games/boss', { score: 5000 })))); assert.equal(rs.reduce((p, r) => p + r.reward.stars, 0), 2); assert.ok(rs.every((r) => r.best === 100)); assert.deepEqual(await wallet(s.call), [6, 15]);
       assert.equal((await ok(s.call('GET', '/lessons/1'))).games.find((g: any) => g.id === 'boss').plays, 8);
       await is(404, s.call('POST', '/lessons/1/games/gates', { score: 50 }), 'trò không thuộc bài');
@@ -273,22 +287,22 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
     });
   });
 
-  describe('cửa hàng và bảng xếp hạng', () => {
+  describe('cửa hàng', () => {
     const rich = async (coins: number) => { const s = await student(); await db.query('update users set coins=$2 where id=$1', [s.id, coins]); return s; };
     test('thiếu gem thì không mua được; đủ thì trừ đúng; dùng lại miễn phí', async () => {
-      const s = await student(); await is(400, s.call('POST', '/shop/do-hoodie', {})); await db.query('update users set coins=100 where id=$1', [s.id]);
+      const s = await student(); await is(400, s.call('POST', '/shop/do-hoodie', {})); await db.query('update users set coins=160 where id=$1', [s.id]);
       const m = await ok(s.call('POST', '/shop/do-hoodie', {})); assert.deepEqual([m.coins, m.look.do, m.owned], [10, 'do-hoodie', ['do-hoodie']]);
       const back = await ok(s.call('POST', '/shop/do-tap-su', {})); assert.deepEqual([back.coins, back.look.do, back.owned], [10, 'do-tap-su', ['do-hoodie']]); assert.equal((await ok(s.call('POST', '/shop/do-hoodie', {}))).coins, 10);
       for (const x of ['khongco', '__proto__', 'constructor', 'toString']) await is(404, s.call('POST', '/shop/' + x, {}), x);
     });
     test('mua song song: cùng món chỉ trừ một lần, hai món không âm tiền', async () => {
-      const s = await rich(100); await Promise.all([1, 2, 3].map(() => ok(s.call('POST', '/shop/do-hoodie', {})))); assert.equal((await wallet(s.call))[1], 10);
-      const u = await rich(100); const rs = await Promise.all([u.call('POST', '/shop/do-hoodie', {}), u.call('POST', '/shop/lua-xanh', {})]); assert.deepEqual(rs.map((r) => r.status).sort(), [200, 400]); assert.equal((await wallet(u.call))[1], 10);
+      const s = await rich(190); await Promise.all([1, 2, 3].map(() => ok(s.call('POST', '/shop/do-hoodie', {})))); assert.equal((await wallet(s.call))[1], 40);
+      const u = await rich(190); const rs = await Promise.all([u.call('POST', '/shop/do-hoodie', {}), u.call('POST', '/shop/lua-xanh', {})]); assert.deepEqual(rs.map((r) => r.status).sort(), [200, 400]); assert.ok([10, 40].includes((await wallet(u.call))[1]));
     });
     test('món hiếm: dư gem nhưng thiếu thành tích vẫn không mua được', async () => {
-      const s = await rich(5000); await is(403, s.call('POST', '/shop/do-dua-xe', {})); assert.deepEqual(await ok(s.call('GET', '/shop')), { lessons: 0, boss: 0, perfect: 0 });
-      await db.query("insert into game_scores(user_id,lesson_id,game_id,best,stars) values($1,1,'boss',80,2),($1,2,'boss',30,0)", [s.id]); await is(403, s.call('POST', '/shop/do-dua-xe', {}), 'thua trùm không tính');
-      await db.query('update game_scores set stars=1 where user_id=$1', [s.id]); assert.equal((await ok(s.call('POST', '/shop/do-dua-xe', {}))).coins, 5000 - 320);
+      const s = await rich(5000); await is(403, s.call('POST', '/shop/do-dua-xe', {})); assert.deepEqual(await ok(s.call('GET', '/shop')), { lessons: 0, courses: 0, boss: 0, perfect: 0 });
+      await db.query("insert into game_scores(user_id,lesson_id,game_id,best,stars) select $1, n, 'boss', 80, case when n<10 then 2 else 0 end from generate_series(1,10) n", [s.id]); await is(403, s.call('POST', '/shop/do-dua-xe', {}), 'thua trùm không tính');
+      await db.query('update game_scores set stars=1 where user_id=$1', [s.id]); assert.equal((await ok(s.call('POST', '/shop/do-dua-xe', {}))).coins, 5000 - 900);
     });
     test('chọn nam/nữ, đổi tên lửa đổi luôn màu Rô, cất đồ bay quanh', async () => {
       const s = await rich(500); const [m] = [await ok(s.call('GET', '/me'))]; assert.deepEqual([m.look.gender, m.skin, m.owned], [null, 'coral', []]);
@@ -296,20 +310,20 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
       assert.equal((await ok(s.call('POST', '/shop/vong-bong-bay', {}))).look.vong, 'vong-bong-bay'); const off = await ok(s.call('POST', '/look', { off: 'vong' })); assert.deepEqual([off.look.vong, off.look.gender, off.owned.length], [null, 'nu', 2]);
       for (const b of [{}, { gender: 'x' }, { off: 'do' }, { gender: null }]) await is(400, s.call('POST', '/look', b), JSON.stringify(b));
     });
-    test('chứng nhận: xong đủ ba phần của một bài mới tính, báo đúng một lần', async () => {
-      const s = await student(), certs = async () => (await ok(s.call('GET', '/certificates'))).filter((c: any) => c.course === 1), n = (await certs())[2].need; assert.ok(n >= 1); assert.ok((await certs()).every((c: any) => !c.at && !c.done));
-      await quiz(s.call, 1, []); await ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 4 })); assert.equal((await certs())[0].done, 0);
-      const last = await ok(s.call('POST', '/lessons/1/practice/2', { code: 'Em là ROBOT' })), now = await certs(); assert.equal(now[0].done, 1);
-      assert.deepEqual(last.reward.newCerts.map((c: any) => c.kind), now.filter((c: any) => c.at).map((c: any) => c.kind)); assert.equal(now[0].at != null, now[0].need === 1);
-      assert.deepEqual((await ok(s.call('POST', '/lessons/1/practice/2', { code: 'Em là ROBOT' }))).reward.newCerts, []);
+    test('huy hiệu: trao một lần, và trao bù khi mở trang nếu học từ bản cũ', async () => {
+      const s = await student(), mine = async () => (await ok(s.call('GET', '/rewards'))).got.map((b: any) => b.id).sort(); assert.deepEqual(await mine(), []);
+      assert.deepEqual((await ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 4 }))).reward.newBadges.sort(), ['clean:1', 'code:1']);
+      assert.deepEqual((await ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 4 }))).reward.newBadges, []);
+      await db.query('delete from badges where user_id=$1', [s.id]); assert.deepEqual(await mine(), ['clean:1', 'code:1']); await is(403, as.admin('GET', '/rewards'));
+    });
+    test('huy hiệu leo hạng qua nhiều khóa, chỉ báo hạng cao nhất vừa đạt', async () => {
+      const s = await student(); await db.query("insert into game_scores(user_id,lesson_id,game_id,best,stars) select $1, 200+n, 'boss', 95, 3 from generate_series(1,30) n", [s.id]);
+      const a = await ok(s.call('POST', '/lessons/1/games/boss', { score: 95 })); assert.ok(a.reward.newBadges.includes('boss:3')); assert.ok(!a.reward.newBadges.includes('boss:2'));
+      const r = await ok(s.call('GET', '/rewards')); assert.equal(r.stats.boss, 31); assert.deepEqual(r.got.map((b: any) => b.id).filter((b: string) => b.startsWith('boss')).sort(), ['boss:1', 'boss:2', 'boss:3']);
     });
     test('nâng cấp từ bản bán màu sơn: trả lại đủ gem', async () => {
       const s = await rich(7); await db.exec(`alter table users add column skin text not null default 'coral', add column owned_skins jsonb not null default '["coral"]'`); await db.query(`update users set owned_skins='["coral","mint","gold"]' where id=$1`, [s.id]);
       await db.exec(SCHEMA); assert.equal((await wallet(s.call))[1], 467); await db.exec(SCHEMA); assert.equal((await wallet(s.call))[1], 467);
-    });
-    test('bảng xếp hạng theo lớp, không có tài khoản khoá', async () => {
-      const s = await student(id.lopB); await db.query('update users set stars=9999 where id=$1', [s.id]); const top = await ok(s.call('GET', '/leaderboard?scope=class')); assert.deepEqual([top[0].id, top[0].me], [s.id, true]); assert.ok(top.every((r: any) => r.className === 'lopB'));
-      await ok(as.admin('PATCH', `/admin/users/${s.id}`, { active: false })); assert.ok(!(await ok(as.admin('GET', '/leaderboard'))).some((r: any) => r.id === s.id));
     });
   });
 
@@ -320,16 +334,16 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
     /** Có thể nhận hoặc từ chối, nhưng không được làm máy chủ lỗi. */
     const survive = async (c: Call, m: string, p: string, b?: unknown) => { const r = await c(m, p, b); assert.ok(r.status < 500, `${m} ${p.slice(0, 80)} ${String(JSON.stringify(b)).slice(0, 120)} -> ${r.status}`); };
     test('số ở những chỗ cần số', async () => {
-      const s = await student(); const sub = (await ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 1 }))).submission;
-      for (const v of WEIRD) { await refuse(s.call, 'POST', '/lessons/1/games/boss', { score: v }); await refuse(s.call, 'POST', '/lessons/1/practice/1', { code: 'x', passed: v }); await refuse(as.gva, 'POST', `/teacher/submissions/${sub.id}/grade`, { score: v }); await refuse(as.admin, 'PUT', '/admin/access', { scope: 'all', lessonIds: [v], open: true }); }
-      await is(400, as.gva('POST', `/teacher/submissions/${sub.id}/grade`, { score: 101 })); assert.deepEqual(await wallet(s.call), [3, 5]);
+      const s = await student(); await ok(s.call('POST', '/lessons/1/practice/1', { code: 'x', passed: 1 }));
+      for (const v of WEIRD) { await refuse(s.call, 'POST', '/lessons/1/games/boss', { score: v }); await refuse(s.call, 'POST', '/lessons/1/practice/1', { code: 'x', passed: v }); await refuse(as.admin, 'PUT', '/admin/access', { scope: 'all', lessonIds: [v], open: true }); }
+      assert.deepEqual(await wallet(s.call), [3, 5]);
     });
     test('chữ ở những chỗ cần chữ', async () => {
       const s = await student(); for (const v of WEIRD.filter((x) => typeof x !== 'string' || x === '' || x === LONG || x.includes('\u0000'))) {
         await refuse(s.call, 'POST', '/lessons/1/practice/1', { code: v, passed: 1 }); await refuse(s.call, 'POST', '/feedback', { topic: 'gop-y', title: v, text: 'a' }); await refuse(s.call, 'POST', '/feedback', { topic: 'gop-y', title: 'a', text: v }); await refuse(anon, 'POST', '/login', { username: v, password: 'x' });
         await refuse(as.admin, 'POST', '/admin/users', { username: v, name: 'a', role: 'student', password: 'matkhau1' }); await refuse(as.admin, 'POST', '/admin/users', { username: 'moi' + ++n, name: v, role: 'student', password: 'matkhau1' }); await refuse(as.admin, 'POST', '/admin/classes', { name: v }); await refuse(as.admin, 'PATCH', `/admin/users/${s.id}`, { name: v });
       }
-      for (const v of WEIRD) { await refuse(anon, 'POST', '/login', { username: s.username, password: v }); await refuse(s.call, 'POST', '/feedback', { topic: v, title: 'a', text: 'a' }); await refuse(as.admin, 'PATCH', `/admin/users/${s.id}`, { role: v }); await refuse(s.call, 'POST', '/me/password', { current: v, next: 'matkhau9' }); }
+      for (const v of WEIRD) { await refuse(anon, 'POST', '/login', { username: s.username, password: v }); await refuse(s.call, 'POST', '/feedback', { topic: v, title: 'a', text: 'a' }); await refuse(as.admin, 'PATCH', `/admin/users/${s.id}`, { role: v }); await refuse(as.gva, 'POST', '/me/password', { current: v, next: 'matkhau9' }); }
       for (const v of WEIRD.filter((x) => typeof x !== 'boolean')) { await refuse(as.admin, 'PATCH', `/admin/users/${s.id}`, { active: v }); await refuse(as.admin, 'PUT', '/admin/games/boss', { enabled: v }); }
       for (const v of WEIRD.filter((x) => x !== null)) { await refuse(as.admin, 'PATCH', `/admin/users/${s.id}`, { classId: v }); await refuse(as.admin, 'POST', '/admin/classes', { name: 'l' + ++n, teacherId: v }); }
     });
@@ -346,7 +360,7 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
       for (const raw of ['{', 'null', '5', '"a"', '', '{"username":']) await refuse(s.call, 'POST', '/feedback', raw);
       await is(413, s.call('POST', '/feedback', { text: 'a'.repeat(300000) })); await refuse(s.call, 'POST', '/feedback', []);
       const J = { 'content-type': 'application/json; charset=latin-9' }; assert.equal((await s.call('POST', '/feedback', '{}', J)).status, 415); assert.equal((await s.call('POST', '/feedback', '{}', { 'content-type': 'application/json', 'content-encoding': 'x' })).status, 415);
-      await survive(s.call, 'POST', '/lessons/1/quiz/start', []); await survive(s.call, 'GET', '/leaderboard?scope[]=class&scope[__proto__]=1'); await survive(as.admin, 'PATCH', `/admin/users/${s.id}`, []); await is(404, s.call('GET', '/khong-co'));
+      await survive(s.call, 'POST', '/lessons/1/quiz/start', []); await survive(as.admin, 'PATCH', `/admin/users/${s.id}`, []); await is(404, s.call('GET', '/khong-co'));
       assert.equal(({} as any).x, undefined);
     });
     test('CSRF: không phải JSON thì bị chặn và không đổi gì', async () => {
@@ -357,27 +371,92 @@ function suite(open: () => Promise<{ db: Db; stop?: () => Promise<void> }>) {
     });
   });
 
+  describe('dự án và chứng nhận', () => {
+    const WORK = { title: 'Máy đoán số', summary: 'Máy nghĩ một số, người chơi đoán tới khi đúng.', code: 'print("chào")', link: '' };
+    /** Lớp riêng để đổi luật mở dự án không ảnh hưởng bài test khác. */
+    const setup = async () => { const c = await ok(as.admin('POST', '/admin/classes', { name: 'Dự án ' + mark + ++n, teacherId: id.gva })), s = await student(c.id); return { c, s, board: `/teacher/classes/${c.id}/projects?khoa=1`, path: `/teacher/students/${s.id}/projects/1` }; };
+    /** Ghi thẳng kết quả học xong cả khóa vào database. */
+    const finish = async (uid: number, skip = 0) => { for (const l of [...lessons.keys()].filter((x) => x < 100).slice(skip)) { await db.query('insert into quiz_attempts(user_id,lesson_id,score,finished_at) values($1,$2,80,now())', [uid, l]); for (const t of [1, 2]) await db.query("insert into submissions(user_id,lesson_id,task,code,passed,total,auto_score) values($1,$2,$3,'x',1,1,100)", [uid, l, t]); } };
+    const mine = async (s: { call: Call }) => (await ok(s.call('GET', '/projects'))).find((x: any) => x.courseId === 1);
+
+    test('tự mở khi học xong khóa; thầy cô mở sớm hoặc khoá được cho lớp mình', async () => {
+      const { s, board } = await setup(); assert.equal((await mine(s)).open, false); await is(403, s.call('PUT', '/projects/1', WORK));
+      await finish(s.id, 1); assert.equal((await mine(s)).open, false); await finish(s.id); assert.equal((await mine(s)).open, true);
+      await is(404, as.gvb('PUT', board, { open: false })); await is(400, as.gva('PUT', board, {})); assert.equal((await ok(as.gva('PUT', board, { open: false }))).rule, false); assert.deepEqual([(await mine(s)).open, (await mine(s)).byTeacher], [false, true]);
+      const x = await student((await ok(as.gva('GET', board))).classId); await ok(as.admin('PUT', board, { open: true })); assert.equal((await mine(x)).open, true); assert.equal((await ok(as.gva('PUT', board, { open: null }))).rule, null); assert.equal((await mine(x)).open, false);
+      await is(404, s.call('PUT', '/projects/999', WORK)); assert.equal((await ok(s.call('GET', '/projects'))).length, 1);
+    });
+    test('lưu nháp, gửi, rút lại; nháp thì thầy cô chưa xem được', async () => {
+      const { s, board, path } = await setup(); await ok(as.gva('PUT', board, { open: true }));
+      await ok(s.call('PUT', '/projects/1', { ...WORK, title: '', summary: '' })); await is(404, as.gva('GET', path)); assert.equal((await mine(s)).project.status, 'nhap');
+      for (const bad of [{ title: ' ' }, { summary: 'x'.repeat(1501) }, { code: ' ' }, { link: 'javascript:alert(1)' }, { link: 'khong phai link' }, { code: 5 }, { code: 'x'.repeat(60001) }, { title: 'x'.repeat(81) }]) await is(400, s.call('POST', '/projects/1/submit', { ...WORK, ...bad }), JSON.stringify(bad).slice(0, 60));
+      assert.equal((await mine(s)).project.status, 'nhap'); await ok(s.call('POST', '/projects/1/submit', { ...WORK, code: '', link: 'https://scratch.mit.edu/projects/1' })); await is(409, s.call('PUT', '/projects/1', WORK)); await is(409, s.call('POST', '/projects/1/submit', WORK));
+      assert.equal((await ok(as.gva('GET', board))).courses[0].waiting, 1); assert.equal((await ok(as.gva('GET', '/teacher/classes'))).find((c: any) => board.includes(`/${c.id}/`)).waiting, 1); assert.ok((await ok(as.admin('GET', '/admin/overview'))).waitingProjects >= 1);
+      await ok(s.call('POST', '/projects/1/withdraw', {})); await is(409, s.call('POST', '/projects/1/withdraw', {})); await is(404, as.gva('GET', path)); await ok(s.call('PUT', '/projects/1', WORK));
+    });
+    test('chưa xếp lớp thì chưa gửi được', async () => { const s = await student(null); await finish(s.id); await ok(s.call('PUT', '/projects/1', WORK)); await is(400, s.call('POST', '/projects/1/submit', WORK)); });
+    test('duyệt: chỉ thầy cô của lớp và admin, cần sửa phải có lời nhắn, không duyệt nhầm bản cũ', async () => {
+      const { s, board, path } = await setup(); await ok(as.gva('PUT', board, { open: true })); await ok(s.call('POST', '/projects/1/submit', WORK));
+      await is(404, as.gvb('GET', path)); await is(404, as.gvb('POST', path + '/review', { status: 'dat' })); const at = (await ok(as.gva('GET', path))).project.submittedAt;
+      await is(400, as.gva('POST', path + '/review', { status: 'can-sua', submittedAt: at })); await is(400, as.gva('POST', path + '/review', { status: 'nhap', submittedAt: at })); await is(409, as.gva('POST', path + '/review', { status: 'dat', submittedAt: '2020-01-01T00:00:00.000Z' }));
+      await ok(as.gva('POST', path + '/review', { status: 'can-sua', note: 'Thêm số lượt đoán', submittedAt: at })); const p = (await mine(s)).project; assert.deepEqual([p.status, p.note, p.reviewer], ['can-sua', 'Thêm số lượt đoán', 'gva']);
+      await is(409, as.gva('POST', path + '/review', { status: 'dat', submittedAt: at })); await ok(s.call('POST', '/projects/1/submit', { ...WORK, title: 'Bản 2' })); const b = await ok(as.admin('GET', path)); assert.equal(b.project.title, 'Bản 2');
+      await ok(as.admin('POST', path + '/review', { status: 'dat', submittedAt: b.project.submittedAt })); await is(409, s.call('PUT', '/projects/1', WORK));
+    });
+    test('chứng nhận: cần dự án đạt và học đủ bài; thu hồi được; chỉ người liên quan xem', async () => {
+      const { s, board, path } = await setup(); await ok(as.gva('PUT', board, { open: true })); await ok(s.call('POST', '/projects/1/submit', WORK));
+      await is(409, as.gva('POST', path + '/certificate', { give: true })); const at = (await ok(as.gva('GET', path))).project.submittedAt; await ok(as.gva('POST', path + '/review', { status: 'dat', submittedAt: at }));
+      await is(409, as.gva('POST', path + '/certificate', { give: true })); await finish(s.id); await is(404, as.gvb('POST', path + '/certificate', { give: true }));
+      const [a, b] = await Promise.all([1, 2].map(() => ok(as.gva('POST', path + '/certificate', { give: true })))); assert.equal(a.certificate.id, b.certificate.id); const c = '/certificates/' + a.certificate.id;
+      const k = await ok(s.call('GET', c)); assert.deepEqual([k.project, k.giver, k.courseId], ['Máy đoán số', 'gva', 1]); assert.match(k.no, /^OSL-\d{4}-\d{4,}$/); await ok(as.gva('GET', c)); await ok(as.admin('GET', c)); await is(404, as.gvb('GET', c)); await is(404, (await student()).call('GET', c));
+      await is(409, as.gva('POST', path + '/review', { status: 'can-sua', note: 'sửa lại', submittedAt: at })); assert.equal((await ok(as.gva('POST', path + '/certificate', { give: false }))).certificate, null); await is(404, s.call('GET', c)); assert.equal((await mine(s)).certificate, null);
+    });
+  });
+
+  describe('hai ngôn ngữ', () => {
+    test('tiếng Anh: tên khóa, tên bài, thông báo lỗi; bài chưa dịch thì dùng tiếng Việt', async () => {
+      const s = await student(id.lopA), en = { 'x-lang': 'en' }, get = async (p: string, h?: Record<string, string>) => (await s.call('GET', p, undefined, h));
+      const ls = await ok(get('/lessons', en)); assert.deepEqual([ls[0].title, ls[1].title], ['Lesson one', 'Bài 2']); assert.equal((await ok(get('/lessons')))[0].title, 'Bài 1');
+      assert.equal((await ok(get('/courses', en)))[0].name, 'Course 1 – Python'); assert.equal((await anon('POST', '/login', { username: 'khong.co', password: 'x' }, { cookie: 'os_lang=en' })).body.error, 'Wrong username or password.');
+      const msg = async (p: string, b: unknown) => (await s.call('POST', p, b, en)).body.error;
+      assert.equal(await msg('/feedback', { topic: 'gop-y', title: '', text: 'x' }), 'Missing title.'); assert.equal(await msg('/shop/khong-co', {}), 'The shop does not have this item.'); assert.match(await msg('/shop/do-ninja', {}), /^(This item is locked\. To unlock it: |You need )[ -~]+$/);
+    });
+    test('đổi tiếng giữa chừng: câu đã làm giữ tiếng cũ, chấm theo đúng tiếng em đang thấy', async () => {
+      const s = await student(id.lopA), en = { 'x-lang': 'en' }; await ok(s.call('POST', '/lessons/1/quiz/start', {}));
+      assert.equal((await ok(s.call('POST', '/lessons/1/quiz/answer', { questionId: 'q1', value: 2 }))).correct, true);
+      const st = await ok(s.call('POST', '/lessons/1/quiz/start', {}, en)); assert.deepEqual([st.questions[0].prompt, st.questions[1].prompt], ['Đề', 'English']); assert.ok(st.questions[4].lines.includes('if b:'));
+      assert.equal((await ok(s.call('POST', '/lessons/1/quiz/answer', { questionId: 'q5', value: ['b = 1', 'if b:', '    print(b)', 'print("y")'] }, en))).correct, true); assert.equal((await ok(s.call('POST', '/lessons/1/quiz/answer', { questionId: 'q2', value: true }, en))).correct, false);
+      await ok(s.call('POST', '/lessons/1/practice/1', { code: 'print(1)', passed: 2 }, en)); const d = await ok(as.gva('GET', `/teacher/students/${s.id}/lessons/1`));
+      assert.equal(d.quiz.wrong[0].prompt, 'English'); assert.equal(d.submissions[0].lang, 'en');
+    });
+  });
+
   describe('admin', () => {
     test('không tự khoá, tự hạ quyền', async () => {
       for (const b of [{ active: false }, { role: 'student' }, { role: 'teacher' }]) await is(400, as.admin('PATCH', `/admin/users/${id.admin}`, b)); await ok(as.admin('PATCH', `/admin/users/${id.admin}`, { name: 'Quản trị' })); await ok(as.admin('GET', '/admin/overview'));
     });
     test('tạo, sửa, đặt lại mật khẩu; lỗi giữa chừng không lưu nửa vời', async () => {
       const u = await ok(as.admin('POST', '/admin/users', { username: 'Moi.Tao', name: 'Người Mới', role: 'student', password: 'matkhau1', classId: id.lopA })); assert.equal(u.username, 'moi.tao'); assert.equal(u.className, 'lopA'); await is(409, as.admin('POST', '/admin/users', { username: 'moi.tao', name: 'X', role: 'student', password: 'matkhau1' })); await is(400, as.admin('POST', '/admin/users', { username: 'có dấu', name: 'X', role: 'student', password: 'matkhau1' }));
-      const c = await login('moi.tao'); assert.equal((await ok(c('GET', '/me'))).mustChangePassword, true);
-      await is(400, as.admin('PATCH', `/admin/users/${u.id}`, { name: 'Đổi Dở', active: false, password: '1' })); assert.equal((await ok(as.admin('GET', '/admin/users'))).find((x: any) => x.id === u.id).name, 'Người Mới'); await ok(c('GET', '/lessons'));
-      await ok(as.admin('PATCH', `/admin/users/${u.id}`, { password: 'matkhau2' })); await is(401, c('GET', '/lessons')); await login('moi.tao', 'matkhau2'); await is(404, as.admin('PATCH', '/admin/users/999999', { name: 'x' }));
+      const c = await login('moi.tao', '123456'); await is(401, anon('POST', '/login', { username: 'moi.tao', password: 'matkhau1' })); assert.equal((await ok(c('GET', '/me'))).mustChangePassword, false);
+      await is(400, as.admin('PATCH', `/admin/users/${u.id}`, { name: 'Đổi Dở', active: 'sai' })); assert.equal((await ok(as.admin('GET', '/admin/users'))).find((x: any) => x.id === u.id).name, 'Người Mới'); await ok(c('GET', '/lessons'));
+      await db.query('update users set pass=$2 where id=$1', [u.id, pass]); await ok(as.admin('PATCH', `/admin/users/${u.id}`, { password: 'gì cũng được' })); await is(401, c('GET', '/lessons')); await login('moi.tao', '123456'); await is(404, as.admin('PATCH', '/admin/users/999999', { name: 'x' }));
+    });
+    test('giáo viên: mật khẩu riêng, phải đổi lần đầu', async () => {
+      await is(400, as.admin('POST', '/admin/users', { username: 'co.moi', name: 'Cô Mới', role: 'teacher' })); const u = await ok(as.admin('POST', '/admin/users', { username: 'co.moi', name: 'Cô Mới', role: 'teacher', password: 'matkhau1' }));
+      const c = await login('co.moi'); assert.equal((await ok(c('GET', '/me'))).mustChangePassword, true); await is(400, as.admin('PATCH', `/admin/users/${u.id}`, { password: '1' })); await ok(as.admin('PATCH', `/admin/users/${u.id}`, { password: 'matkhau2' })); await login('co.moi', 'matkhau2');
+    });
+    test('đổi vai trò: lên giáo viên phải có mật khẩu riêng, về học sinh thì dùng mật khẩu chung', async () => {
+      const u = await ok(as.admin('POST', '/admin/users', { username: 'doi.vai', name: 'Đổi Vai', role: 'student' })), path = `/admin/users/${u.id}`, c = await login('doi.vai', '123456');
+      await is(400, as.admin('PATCH', path, { role: 'teacher' })); await ok(c('GET', '/lessons')); await ok(as.admin('PATCH', path, { role: 'teacher', password: 'matkhau1' })); await is(401, c('GET', '/feedback')); await is(401, anon('POST', '/login', { username: 'doi.vai', password: '123456' }));
+      assert.equal((await ok((await login('doi.vai'))('GET', '/me'))).mustChangePassword, true); await ok(as.admin('PATCH', path, { role: 'student' })); assert.equal((await ok((await login('doi.vai', '123456'))('GET', '/me'))).mustChangePassword, false);
     });
     test('lớp: trùng tên, đổi giảng viên thì quyền đổi theo', async () => {
       const c = await ok(as.admin('POST', '/admin/classes', { name: 'Lớp tạm', teacherId: id.gva })), s = await student(c.id); assert.equal(c.teacherName, 'gva'); await is(409, as.admin('POST', '/admin/classes', { name: 'Lớp tạm' })); await is(409, as.admin('PATCH', `/admin/classes/${c.id}`, { name: 'lopA' })); await is(400, as.admin('PATCH', `/admin/classes/${c.id}`, { teacherId: s.id }));
       await ok(as.gva('GET', `/teacher/students/${s.id}/lessons/1`)); const m = await ok(as.admin('PATCH', `/admin/classes/${c.id}`, { teacherId: id.gvb })); assert.deepEqual([m.teacherId, m.students], [id.gvb, 1]); await is(404, as.gva('GET', `/teacher/students/${s.id}/lessons/1`));
     });
     test('tổng quan đếm bằng số, đủ 14 ngày', async () => {
-      const o = await ok(as.admin('GET', '/admin/overview')); assert.equal(o.daily.length, 14); for (const k of ['students', 'teachers', 'classes', 'openLessons', 'activeToday', 'submissionsWeek', 'pending', 'openTickets']) assert.equal(typeof o[k], 'number', k); assert.match(o.daily[13].day, /^\d{4}-\d\d-\d\d$/); assert.equal(o.daily[13].active, o.activeToday);
+      const o = await ok(as.admin('GET', '/admin/overview')); assert.equal(o.daily.length, 14); for (const k of ['students', 'teachers', 'classes', 'openLessons', 'activeToday', 'submissionsWeek', 'openTickets', 'waitingProjects']) assert.equal(typeof o[k], 'number', k); assert.match(o.daily[13].day, /^\d{4}-\d\d-\d\d$/); assert.equal(o.daily[13].active, o.activeToday);
     });
-  });
-  test('dữ liệu giả ghi được qua kết nối này', async () => {
-    await db.exec('truncate users, classes, access_rules, game_rules restart identity cascade'); const t = Date.now(); await seedDemo(db); assert.ok(Date.now() - t < 10000);
-    const c = await login('minhkhoi', 'hocsinh123'), ls = await ok(c('GET', '/lessons')); assert.deepEqual(ls.map((l: any) => l.done), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => i <= 4)); await ok(c('GET', '/lessons/3')); const g = await login('colinh', 'giangvien123'); assert.equal((await ok(g('GET', '/teacher/classes'))).length, 2); assert.ok((await ok(g('GET', '/teacher/pending'))).length > 5); assert.ok((await ok(c('GET', '/feedback'))).length >= 2);
   });
 }
 

@@ -1,10 +1,11 @@
 // import { open } from '../../scripts/browser.mjs';  const { page, close, errors } = await open('student');  – trình duyệt thật đã đăng nhập.
 // Cả dự án chỉ mở tối đa 2 trình duyệt cùng lúc (xếp hàng qua .tmp/khoa) để máy người dùng không bị treo. Nhớ gọi close().
-import { mkdirSync, rmdirSync, statSync, utimesSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmdirSync, statSync, utimesSync } from 'node:fs';
 import os from 'node:os';
 import { chromium } from 'playwright';
 export const BASE = process.env.BASE ?? 'http://localhost:5180';
-const ACC = { student: ['minhkhoi', 'hocsinh123'], newbie: ['hocsinhmoi', 'hocsinh123'], teacher: ['colinh', 'giangvien123'], admin: ['admin', 'admin123'] };
+// Tài khoản để thử nằm ở .tmp/tai-khoan.json (không đưa lên git): { "student": ["tên", "mật khẩu"], "teacher": [...], "admin": [...] }
+const ACC = (() => { try { return JSON.parse(readFileSync(new URL('../.tmp/tai-khoan.json', import.meta.url), 'utf8')); } catch { return {}; } })();
 const root = new URL('../.tmp/khoa/', import.meta.url); mkdirSync(root, { recursive: true });
 try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* không đổi được thì thôi */ }
 async function slot() {

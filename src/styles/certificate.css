@@ -1,0 +1,11 @@
+/* Khai báo riêng thay cho philosopher/400.css: bản có sẵn chia khoảng chữ làm trình duyệt ghép rời dấu, "Thảo" bị lệch dấu hỏi. */
+@font-face { font-family: 'Cert Name'; font-display: swap; src: url('../../node_modules/@fontsource/philosopher/files/philosopher-latin-400-normal.woff2') format('woff2'); unicode-range: U+0-FF, U+2BC, U+2018-201D; }
+@font-face { font-family: 'Cert Name'; font-display: swap; src: url('../../node_modules/@fontsource/philosopher/files/philosopher-vietnamese-400-normal.woff2') format('woff2'); unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+1EA0-1EF9; }
+.cn { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; justify-items: center; gap: 20px; padding: 16px clamp(8px, 3vw, 40px) 32px; background: var(--abyss); color: var(--on-deep); }
+.cn nav { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.cn-sheet { display: block; align-self: center; width: min(100%, 1180px, (100dvh - 130px) * 297 / 210); height: auto; background: #3fddf3; font-family: 'Plus Jakarta Sans', var(--body); font-weight: 500; word-spacing: .05em; } .cn-name { font-family: 'Cert Name', var(--display); font-weight: 400; word-spacing: 0; }
+@media print {
+  @page { size: A4 landscape; margin: 0; } html, body { background: #fff; }
+  .cn { display: block; min-height: 0; padding: 0; background: none; } .cn nav, .cn > [aria-hidden] { display: none !important; }
+  .cn-sheet { width: 297mm; height: 209.5mm; break-inside: avoid; } .cn-sheet, .cn-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

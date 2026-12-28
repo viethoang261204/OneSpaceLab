@@ -25,7 +25,7 @@ export function ClassesTab() {
       {err && <p className="qt-err" role="alert">{err}</p>}
     </form>
     {users.error && <ErrorBox message={'Chưa tải được danh sách giảng viên. ' + users.error} onRetry={users.reload} />}
-    {classes.data.length === 0 ? <div className="panel empty"><h2>Chưa có lớp nào</h2><p>Tạo lớp đầu tiên ở khung phía trên, rồi thêm học sinh ở mục Tài khoản.</p></div>
+    {classes.data.length === 0 ? <div className="panel empty"><h2>Chưa có lớp nào</h2></div>
       : <ul className="qt-classes">{classes.data.map((c) => <ClassRow key={c.id} c={c} teachers={teachers} ready={!!users.data} onSaved={classes.reload} />)}</ul>}
   </>;
 }

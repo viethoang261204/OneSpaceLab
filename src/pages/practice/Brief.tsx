@@ -21,12 +21,11 @@ export function Brief({ task, sub, storeKey }: { task: Task; sub?: SubmissionInf
   return <>
     <p className="pr-story">{task.story}</p>
     <section><h2>Việc cần làm</h2><ul className="pr-steps">{task.steps.map((s, i) => <li key={i}><label><input type="checkbox" checked={ticks.includes(i)} onChange={() => tick(i)} /><span>{s}</span></label></li>)}</ul></section>
-    {task.kind === 'python' && <section><h2>Mẫu khi chạy</h2><pre className="pr-sample" tabIndex={0}>{sampleLines(task.sample.output, task.sample.inputs).map(([a, b], i) => <span key={i}>{a}{b && <b>{b}</b>}{'\n'}</span>)}</pre>{task.sample.inputs.length > 0 && <p className="pr-small">Chữ màu vàng là phần người dùng gõ.</p>}</section>}
+    {task.kind === 'python' && <section><h2>Mẫu khi chạy</h2><pre className="pr-sample" tabIndex={0}>{sampleLines(task.sample.output, task.sample.inputs).map(([a, b], i) => <span key={i}>{a}{b && <b>{b}</b>}{'\n'}</span>)}</pre></section>}
     <section><h2>Gợi ý</h2><ol className="pr-hints" aria-live="polite">{task.hints.slice(0, hints).map((h, i) => <li key={i}>{h}</li>)}</ol>
       {hints < task.hints.length ? <button className="btn quiet small pr-hint-btn" onClick={() => setHints(hints + 1)}><Lightbulb size={18} />{hints ? 'Mở gợi ý tiếp theo' : 'Mở gợi ý đầu tiên'} ({hints}/{task.hints.length})</button> : <p className="pr-small">Em đã mở hết gợi ý.</p>}</section>
-    {sub && <section className="pr-last"><h2>Bài nộp gần nhất</h2>
-      <p className="pr-last-score"><ScoreTag value={sub.teacherScore ?? sub.autoScore} /> {sub.teacherScore != null ? 'điểm thầy cô chấm' : `điểm tự động, đạt ${sub.passed}/${sub.total} kiểm tra`}</p>
-      <p className="pr-small">Nộp lúc {fmtDate(sub.at)}</p>
-      {sub.comment && <blockquote><p>{sub.comment}</p><footer>{sub.commentBy ?? 'Thầy cô'}</footer></blockquote>}</section>}
+    {sub && <section className="pr-last"><h2>Lần nộp tốt nhất</h2>
+      <p className="pr-last-score"><ScoreTag value={sub.score} /> điểm, đạt {sub.passed}/{sub.total} kiểm tra</p>
+      <p className="pr-small">Nộp lúc {fmtDate(sub.at)}</p></section>}
   </>;
 }

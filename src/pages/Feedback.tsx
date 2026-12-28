@@ -13,7 +13,7 @@ import '../styles/feedback.css';
 type Status = FeedbackTicket['status']; type Topic = FeedbackTicket['topic'];
 const STATUS: Record<Status, { label: string; tag: string }> = { moi: { label: 'Mới gửi', tag: 'tag' }, 'dang-xu-ly': { label: 'Đang xử lý', tag: 'tag warn' }, 'da-xong': { label: 'Đã xong', tag: 'tag ok' } };
 const TOPIC: Record<Topic, { label: string; hint: string }> = {
-  'bai-hoc': { label: 'Bài học', hint: 'Bài số mấy, phần nào em chưa hiểu?' }, 'cham-diem': { label: 'Chấm điểm', hint: 'Bài nào, em nghĩ điểm chưa đúng ở chỗ nào?' },
+  'bai-hoc': { label: 'Bài học', hint: 'Bài số mấy, phần nào em chưa hiểu?' }, 'cham-diem': { label: 'Điểm số', hint: 'Bài nào, em nghĩ máy chấm chưa đúng ở chỗ nào?' },
   'loi-ky-thuat': { label: 'Lỗi kỹ thuật', hint: 'Em đang làm gì thì bị lỗi? Màn hình hiện chữ gì?' }, 'gop-y': { label: 'Ý tưởng', hint: 'Em muốn OneSpace Lab có thêm hay thay đổi điều gì?' },
 };
 const STATUSES = Object.keys(STATUS) as Status[], TOPICS = Object.keys(TOPIC) as Topic[];
@@ -37,7 +37,7 @@ export default function Feedback() {
   const nWait = data?.filter(waiting).length ?? 0;
 
   return <div className={'page fb' + (open || writing ? ' fb-in' : '')}>
-    <header className="page-head"><div><h1>Góp ý</h1><p>{staff ? nWait ? `${nWait} góp ý đang chờ trả lời.` : data?.length ? 'Không còn góp ý nào chờ trả lời.' : 'Góp ý của học sinh sẽ hiện ở đây.' : 'Hỏi bài, báo lỗi hoặc gửi ý tưởng. Thầy cô sẽ trả lời em ngay tại đây.'}</p></div>
+    <header className="page-head"><div><h1>Góp ý</h1>{staff && nWait > 0 && <p>{nWait} góp ý đang chờ trả lời.</p>}</div>
       {!staff && <button className="btn" onClick={() => setParams({ moi: '1' })}><Plus size={20} aria-hidden /> Viết góp ý</button>}</header>
     {error && <ErrorBox message={error} onRetry={reload} />}
     {loading && <Loading label="Đang tải góp ý" />}
@@ -58,7 +58,7 @@ export default function Feedback() {
         {(writing || open > 0) && <button className="fb-back" onClick={() => setParams({})}><ArrowLeft size={20} aria-hidden /> Danh sách góp ý</button>}
         {writing ? <NewTicket onDone={(t) => { put(t); setStatus(''); setQ(''); setParams({ id: String(t.id) }, { replace: true }); }} />
           : ticket ? <Thread key={ticket.id} t={ticket} staff={staff} put={put} drafts={drafts.current} />
-            : <div className="empty fb-none"><Ro mood={open ? 'sad' : 'hi'} size={110} skin={me.skin} /><p>{open ? 'Không tìm thấy góp ý này. Chọn góp ý khác trong danh sách.' : data.length ? 'Chọn một góp ý để xem hội thoại.' : staff ? 'Khi học sinh gửi góp ý, thầy cô trả lời ở khung này.' : 'Có chỗ nào chưa hiểu hoặc chưa vui? Viết cho thầy cô nhé.'}</p></div>}
+            : <div className="empty fb-none"><Ro mood={open ? 'sad' : 'hi'} size={110} skin={me.skin} />{!!open && <p>Không tìm thấy góp ý này.</p>}</div>}
       </section>
     </div>}
   </div>;
@@ -95,7 +95,7 @@ function Thread({ t, staff, put, drafts }: { t: FeedbackTicket; staff: boolean; 
         : <span className={STATUS[t.status].tag}>{STATUS[t.status].label}</span>}</header>
     <ol className="fb-log" ref={log} tabIndex={0} aria-label="Tin nhắn">{t.messages.map((m, i) => { const mine = m.role === me.role && (!staff || m.author === me.name); return <li key={i} className={mine ? 'mine' : ''}>
       <span className="fb-name">{mine && !staff ? 'Em' : m.author}{m.role !== 'student' && !mine && <span className="fb-role">{m.role === 'admin' ? 'Quản trị' : 'Giảng viên'}</span>}<time>{fmtDate(m.at)}</time></span><p>{m.text}</p></li>; })}</ol>
-    {!staff && t.status === 'da-xong' && <p className="fb-done">Góp ý này đã xong. Nếu vẫn cần giúp, em gửi góp ý mới hoặc nhắn tiếp ở dưới.</p>}
+    
     <form className="fb-reply" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <label><span className="sr">Trả lời</span><textarea className="input" rows={2} maxLength={2000} value={text} onChange={(e) => write(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} placeholder={staff ? 'Viết câu trả lời cho học sinh' : 'Nhắn thêm cho thầy cô'} /></label>
       <button className="btn" disabled={busy || !text.trim()}><SendHorizontal size={20} aria-hidden /> Gửi</button>

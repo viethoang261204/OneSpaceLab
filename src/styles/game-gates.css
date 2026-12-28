@@ -25,3 +25,4 @@
   .gt-card { padding: 16px 16px 20px; min-height: 100px; border-radius: 20px; } .gt-why { font-size: 1.03rem; gap: 12px; padding-top: 12px; }
   .gt-lane { width: 108px; font-size: 1.05rem; gap: 7px; } .gt-boost { flex: 1; min-width: 0; padding: 0 6px !important; gap: 4px !important; font-size: .95rem; }
 }
+.gt-count b { margin-left: .3em; }

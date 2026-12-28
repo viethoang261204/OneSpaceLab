@@ -1,11 +1,3 @@
-import '@fontsource-variable/josefin-sans/wght.css';
-import '@fontsource/be-vietnam-pro/400.css'; import '@fontsource/be-vietnam-pro/500.css'; import '@fontsource/be-vietnam-pro/600.css';
-import '@fontsource/jetbrains-mono/500.css'; import '@fontsource/jetbrains-mono/700.css';
-import './styles/base.css';
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { SessionProvider } from './lib/session.tsx';
-import { ToastHost } from './ui/kit.tsx';
-import { App } from './App.tsx';
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter basename={import.meta.env.BASE_URL}><SessionProvider><ToastHost><App /></ToastHost></SessionProvider></BrowserRouter></StrictMode>);
+// Nạp từ điển trước, rồi mới nạp app: nhiều câu chữ được tính ngay lúc nạp tệp.
+import { loadLang } from './lib/i18n.ts';
+await loadLang(); await import('./start.tsx');

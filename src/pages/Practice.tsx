@@ -5,7 +5,8 @@ import type { LessonDetail } from '../../shared/types.ts';
 import { api, useApi } from '../lib/api.ts';
 import { useMe, useSession } from '../lib/session.tsx';
 import { sfx } from '../lib/sound.ts';
-import { ErrorBox, Loading } from '../ui/kit.tsx';
+import { badgeText } from '../../shared/catalog.ts';
+import { ErrorBox, Loading, useToast } from '../ui/kit.tsx';
 import { Planet } from '../ui/Planet.tsx';
 import type { Task } from './practice/Brief.tsx';
 import { Done } from './practice/Done.tsx';
@@ -23,11 +24,11 @@ export default function Practice() {
     <header className="pr-bar on-deep"><Link to={`/bai/${id}`} className="icon-btn" aria-label="Về bài học"><ArrowLeft /></Link>{l && <Planet id={l.id} size={36} />}<h1>{task ? task.title : 'Thực hành'}</h1>
       {l && <nav aria-label="Bài thực hành">{tasks.map((t) => <Link key={t.id} to={`/bai/${l.id}/thuc-hanh/${t.id}`} aria-current={t.id === task?.id ? 'page' : undefined} aria-label={`Thực hành ${t.id}`}>{t.id}</Link>)}</nav>}</header>
     {!l ? error ? <div className="pr-msg"><ErrorBox message={error} onRetry={reload} /></div> : <Loading label="Đang tải bài thực hành" /> : !task ? <div className="pr-msg"><ErrorBox message="Bài này không có phần thực hành đó." /><Link className="btn" to={`/bai/${l.id}`}>Về bài học</Link></div>
-      : <Bench key={`${l.id}.${task.id}`} lesson={l} tasks={tasks} task={task} onSubmitted={(o) => setData({ ...l, submissions: [...l.submissions.filter((s) => s.task !== o.submission.task), o.submission] })} />}
+      : <Bench key={`${l.id}.${task.id}`} lesson={l} tasks={tasks} task={task} onSubmitted={({ submission: n }) => { const old = l.submissions.find((s) => s.task === n.task); setData({ ...l, submissions: [...l.submissions.filter((s) => s !== old), old && old.score > n.score ? { ...old, tries: n.tries } : n] }); }} />}
   </main>;
 }
 function Bench({ lesson, tasks, task, onSubmitted }: { lesson: LessonDetail; tasks: Task[]; task: Task; onSubmitted: (o: Outcome) => void }) {
-  const me = useMe(); const { refresh } = useSession(); const storeKey = draftKey(me.id, lesson.id, task.id); const sub = lesson.submissions.find((s) => s.task === task.id);
+  const me = useMe(), toast = useToast(); const { refresh } = useSession(); const storeKey = draftKey(me.id, lesson.id, task.id); const sub = lesson.submissions.find((s) => s.task === task.id);
   const [code, set] = useState(() => load(storeKey) ?? sub?.code ?? task.starter);
   const [saved, setSaved] = useState(true); const [tab, setTab] = useState<Tab>('brief');
   const [sending, setSending] = useState(false); const [sendError, setSendError] = useState(''); const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -36,8 +37,10 @@ function Bench({ lesson, tasks, task, onSubmitted }: { lesson: LessonDetail; tas
     if (sending) return; setSending(true); setSendError('');
     try {
       const o = await api<Outcome>(`/lessons/${lesson.id}/practice/${task.id}`, { body: { code: text, passed, total } });
-      if (load(storeKey) === text) save(storeKey, null); // bài nộp giờ là bản mới nhất, không cần nháp nữa
-      if (o.submission.passed === o.submission.total) sfx('win'); setOutcome(o); onSubmitted(o); void refresh();
+      // Đạt hết là xong. Chưa đạt hết thì vẫn ghi điểm, em ở lại sửa tiếp và bản nháp được giữ.
+      if (o.submission.passed === o.submission.total) { if (load(storeKey) === text) save(storeKey, null); sfx('win'); setOutcome(o); }
+      else { const got = [...(o.reward.stars ? [`+${o.reward.stars} sao, +${o.reward.coins} gem cho phần vừa đạt thêm`] : []), ...o.reward.newBadges.map((b) => `Huy hiệu mới: ${badgeText(b)}`)]; if (got.length) toast(got.join('. ')); }
+      onSubmitted(o); void refresh();
     } catch (e) { setSendError((e as Error).message); } finally { setSending(false); }
   };
   const props: Omit<TaskProps, 'task'> = { code, setCode, reset: () => setCode(task.starter), saved, storeKey, skin: me.skin, sub, tab, setTab, submit, sending, sendError };

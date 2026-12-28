@@ -11,6 +11,8 @@ export function Loading({ label = 'Đang tải' }: { label?: string }) { return 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="error-box" role="alert"><p>{message}</p>{onRetry && <button className="btn quiet small" style={{ marginTop: 10 }} onClick={onRetry}>Thử lại</button>}</div>; }
 export function Stars({ n, size = 20 }: { n: number; size?: number }) { return <span className="stars-row" role="img" aria-label={`${n} trên 3 sao`}>{[1, 2, 3].map((i) => <Star key={i} size={size} fill={i <= n ? '#FFD36E' : 'none'} color={i <= n ? '#D99A1C' : '#8FA5C9'} />)}</span>; }
 export function ScoreTag({ value }: { value: number | null }) { return value == null ? <span className="tag">Chưa có</span> : <span className={'tag ' + (value >= 80 ? 'ok' : value >= 50 ? 'warn' : 'bad')}>{value}</span>; }
+/** Gắn làm ref cho mục đang chọn của thanh tab cuộn ngang: kéo mục đó vào giữa để không bị khuất trên điện thoại. */
+export const centerTab = (el: HTMLElement | null) => { const p = el?.parentElement; if (p && p.scrollWidth > p.clientWidth) p.scrollLeft = el!.offsetLeft - p.offsetLeft - (p.clientWidth - el!.offsetWidth) / 2; };
 /** Hộp thoại "cửa sổ tàu". Luôn render có điều kiện: {open && <Port …>} */
 export function Port({ title, onClose, children, width }: { title: ReactNode; onClose: () => void; children: ReactNode; width?: number }) {
   const ref = useRef<HTMLDialogElement>(null);

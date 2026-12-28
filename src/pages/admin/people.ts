@@ -13,7 +13,7 @@ const A = ['sao', 'tau', 'trang', 'may', 'gio', 'nang', 'bien', 'song', 'rung', 
 const B = ['xanh', 'vang', 'cam', 'hong', 'tim', 'trang', 'nau', 'bac', 'to', 'nho', 'cao', 'nhanh', 'vui', 'hien', 'ngoan', 'khoe', 'tron', 'sang', 'moi', 'dep'];
 /** Số ngẫu nhiên đều trong [0, n), không lệch do phép chia dư. */
 function rand(n: number) { const b = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(b); while (b[0] >= top); return b[0] % n; }
-/** Dễ đọc cho học sinh nhỏ: hai từ không dấu và bốn chữ số, vd "meo-vang-4827". */
+/** Mật khẩu gợi ý cho giáo viên và quản trị (học sinh dùng STUDENT_PASSWORD): hai từ không dấu và bốn chữ số, vd "meo-vang-4827". */
 export const makePassword = () => `${A[rand(A.length)]}-${B[rand(B.length)]}-${1000 + rand(9000)}`;
 
 /** Mỗi dòng một em. Chịu được danh sách chép từ Excel (nhiều cột) và có số thứ tự ở đầu. */

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { noOf } from '../../shared/catalog.ts';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Bug, Check, ChevronLeft, Compass, Crown, Keyboard, Puzzle, RotateCw, Satellite, Split, Target } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { GAMES } from '../../shared/catalog.ts';
 import type { Flashcard, GameId, LessonDetail, PracticeTask } from '../../shared/types.ts';
-import { api, fmtDate } from '../lib/api.ts';
+import { api } from '../lib/api.ts';
 import { useMe } from '../lib/session.tsx';
 import { sfx } from '../lib/sound.ts';
 import { Code, Loading, Stars } from '../ui/kit.tsx';
@@ -23,11 +24,10 @@ function LessonView({ id }: { id: number }) {
   if (fail) return <div className="page"><LoadFail error={fail} id={id} onRetry={load} /></div>;
   if (!l) return <Loading label="Đang mở bài học" />;
   return <div className="page ls">
-    <header className="ls-hero on-deep"><div className="ls-hero-txt"><Link className="ls-back" to={`/khoa/${l.course}`}><ChevronLeft size={20} aria-hidden />Bản đồ bay</Link><p className="ls-no">Bài {l.id}</p><h1>{l.title}</h1><p className="ls-tag">{l.tagline}</p>
+    <header className="ls-hero on-deep"><div className="ls-hero-txt"><Link className="ls-back" to={`/khoa/${l.course}`}><ChevronLeft size={20} aria-hidden />Bản đồ bay</Link><p className="ls-no">Bài {noOf(l.id)}</p><h1>{l.title}</h1><p className="ls-tag">{l.tagline}</p>
       <h2>Học xong bài này em sẽ</h2><ul>{l.objectives.map((o) => <li key={o}><Check size={20} strokeWidth={3} aria-hidden />{o.replaceAll('--', '-\u2060-\u2060')}</li>)}</ul></div>
       <div className="ls-world" aria-hidden><Planet id={l.id} size={460} /></div></header>
     <Steps l={l} />
-    {l.comments.length > 0 && <section aria-labelledby="ls-c"><h2 id="ls-c">Lời nhắn của thầy cô</h2><ul className="ls-notes">{l.comments.map((c, i) => <li key={i}><p>{c.text}</p><small><b>{c.author}</b> nhắn về Thực hành {c.task}, {fmtDate(c.at)}</small></li>)}</ul></section>}
     {l.cards.length > 0 && <Cards cards={l.cards} lessonId={l.id} />}
     <Games l={l} />
   </div>;
@@ -35,17 +35,17 @@ function LessonView({ id }: { id: number }) {
 
 /* ---------- Ba phần tính điểm, theo thứ tự nên làm ---------- */
 function Steps({ l }: { l: LessonDetail }) {
-  const asked = l.quizAnswered >= l.quizTotal, going = l.quizAnswered > 0 && !asked, next = l.quizScore == null || going ? 0 : l.th1 == null ? 1 : l.th2 == null ? 2 : -1;
+  const asked = l.quizAnswered >= l.quizTotal, going = l.quizAnswered > 0 && !asked, next = l.quizScore == null || going ? 0 : l.th1 !== 100 ? 1 : l.th2 !== 100 ? 2 : -1;
   const quizTo = `/bai/${l.id}/on-tap`, kind = (i: number) => 'btn' + (next === i ? '' : ' quiet');
   const practice = (n: 1 | 2) => {
     const s = l.submissions.find((x) => x.task === n), t = (l.practice as unknown as PracticeTask[]).find((x) => x.id === n), score = n === 1 ? l.th1 : l.th2;
-    return { name: `Thực hành ${n}`, score, about: t?.title ?? '', state: !s ? 'Chưa nộp bài' : s.teacherScore != null ? 'Thầy cô đã chấm' : `Máy chấm đạt ${s.passed} trên ${s.total}, đợi thầy cô xem`, act: <Link className={kind(n)} to={`/bai/${l.id}/thuc-hanh/${n}`}>{s ? 'Sửa và nộp lại' : 'Làm bài'}</Link> };
+    return { name: `Thực hành ${n}`, score, ok: score === 100, about: t?.title ?? '', state: !s ? 'Chưa nộp bài' : s.passed === s.total ? `Đạt cả ${s.total} kiểm tra` : `Đạt ${s.passed} trên ${s.total} kiểm tra, sửa tiếp cho đạt hết nhé`, act: <Link className={kind(n)} to={`/bai/${l.id}/thuc-hanh/${n}`}>{!s ? 'Làm bài' : s.passed === s.total ? 'Xem lại bài' : 'Sửa tiếp'}</Link> };
   };
   const quizAct: ReactNode = asked && l.quizScore != null ? <><Link className={kind(0)} to={quizTo} state={{ restart: true }}>Làm lại</Link><Link className="ls-link" to={quizTo}>Xem bài đã làm</Link></>
     : <Link className={kind(0)} to={quizTo}>{asked ? 'Xem điểm' : going ? `Làm tiếp câu ${l.quizAnswered + 1}` : 'Bắt đầu'}</Link>;
-  const parts = [{ name: 'Ôn tập', score: l.quizScore, about: `${l.quizTotal} câu hỏi ngắn`, state: going ? `Đã làm ${l.quizAnswered} trên ${l.quizTotal} câu` : l.quizScore != null ? 'Lấy điểm lần tốt nhất' : asked ? 'Đã trả lời hết' : 'Chưa làm', act: quizAct }, practice(1), practice(2)];
+  const parts = [{ name: 'Ôn tập', score: l.quizScore, ok: l.quizScore != null, about: `${l.quizTotal} câu hỏi ngắn`, state: going ? `Đã làm ${l.quizAnswered} trên ${l.quizTotal} câu` : l.quizScore != null ? 'Lấy điểm lần tốt nhất' : asked ? 'Đã trả lời hết' : 'Chưa làm', act: quizAct }, practice(1), practice(2)];
   return <section aria-labelledby="ls-s"><div className="ls-head"><h2 id="ls-s">{next < 0 ? 'Em đã xong cả ba phần' : 'Chặng bay của em'}</h2>{l.score != null && <p>Điểm trung bình <b>{l.score}</b></p>}</div>
-    <ol className="ls-steps">{parts.map((p, i) => <li key={p.name} className={(next === i ? 'next' : '') + (p.score != null ? ' done' : '')}>
+    <ol className="ls-steps">{parts.map((p, i) => <li key={p.name} className={(next === i ? 'next' : '') + (p.ok ? ' done' : '')}>
       <Dial score={p.score} n={i + 1} /><div className="ls-step-txt"><h3>{p.name}</h3><p>{p.about}</p><p className="ls-state">{p.state}</p></div><div className="ls-step-act">{p.act}</div></li>)}</ol></section>;
 }
 function Dial({ score, n }: { score: number | null; n: number }) {
@@ -73,7 +73,7 @@ function Cards({ cards, lessonId }: { cards: Flashcard[]; lessonId: number }) {
             <span className="ls-face rear" aria-hidden={!back}><span className="ls-a">{c.back}</span>{c.code && <Snippet code={c.code} />}</span></span></button>}
       <button className="icon-btn ls-nav" aria-label="Thẻ sau" disabled={over} onClick={() => go(at + 1)}><ArrowRight /></button></div>
     {!over && <div className="ls-rate"><button className="btn quiet" onClick={() => mark('no')}>Xem lại</button><span aria-live="polite">Thẻ {at + 1} trên {deck.length}</span><button className="btn ring" onClick={() => mark('yes')}>Đã nhớ</button></div>}
-    <p className="ls-keys">Trên bàn phím: mũi tên trái, phải để đổi thẻ, phím cách để lật.</p></section>;
+    <p className="sr">Trên bàn phím: mũi tên trái, phải để đổi thẻ, phím cách để lật.</p></section>;
 }
 const Snippet = ({ code }: { code: string }) => <span className="ls-snip" inert><Code>{code}</Code></span>;
 

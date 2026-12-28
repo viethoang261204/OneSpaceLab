@@ -1,13 +1,16 @@
 import { readdirSync } from 'node:fs';
-import type { AnswerValue, LessonContent, PublicQuestion, Question } from '../shared/types.ts';
+import { courseIdOf } from '../shared/catalog.ts';
+import type { AnswerValue, Lang, LessonContent, PublicQuestion, Question } from '../shared/types.ts';
 
 export const lessons = new Map<number, LessonContent>();
-export const courseOf = (l: LessonContent) => l.course ?? 1;
+export const english = new Map<number, LessonContent>();
+/** Bài học theo ngôn ngữ. Bài chưa có bản tiếng Anh ở content/en thì dùng bản tiếng Việt. */
+export const lessonIn = (l: LessonContent, lang: Lang) => lang === 'en' ? english.get(l.id) ?? l : l;
+export const courseOf = (l: LessonContent) => l.course ?? courseIdOf(l.id);
 export async function loadContent() {
-  const dir = new URL('../content/', import.meta.url);
-  for (const f of readdirSync(dir).filter((f) => /^lesson\d\d\.ts$/.test(f)).sort()) {
+  for (const [to, dir] of [[lessons, new URL('../content/', import.meta.url)], [english, new URL('../content/en/', import.meta.url)]] as const) for (const f of readdirSync(dir).filter((f) => /^lesson\d{2,}\.ts$/.test(f)).sort((a, b) => parseInt(a.slice(6)) - parseInt(b.slice(6)))) {
     const m = await import(new URL(f, dir).href);
-    lessons.set(m.default.id, m.default);
+    to.set(m.default.id, m.default);
   }
 }
 // Xáo trộn ổn định theo hạt giống, để tải lại trang không đổi thứ tự.

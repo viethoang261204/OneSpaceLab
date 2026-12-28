@@ -1,4 +1,6 @@
+import { callName } from '../lib/name.ts';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { noOf } from '../../shared/catalog.ts';
 import type { CSSProperties, PointerEvent as PE } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clock, Flame, Lock, LocateFixed, Star } from 'lucide-react';
@@ -74,7 +76,7 @@ export default function FlightMap() {
   useEffect(() => { if (due) reload(); }, [due, now, reload]);
   const again = () => { courses.reload(); reload(); };
   if (!data || !courses.data) return <div className="mp on-deep">{error ? <div className="mp-msg"><ErrorBox message={error} onRetry={again} /></div> : <Loading label="Đang mở bản đồ bay" />}</div>;
-  if (!info?.open || !data.length) return <div className="mp on-deep"><div className="mp-msg"><Ro mood="sleep" skin={me.skin} size={150} /><h1>{!info ? 'Không có khóa này' : !info.open ? `${info.name} chưa mở` : `${info.name} đang được soạn`}</h1><p>{!info ? 'Em quay về trang khóa học để chọn lại nhé.' : !info.open ? 'Thầy cô sẽ mở khi em học tới khóa này.' : 'Khi có bài học, các hành tinh sẽ hiện ra ở đây.'}</p><Link className="btn" to="/">Chọn khóa khác</Link></div></div>;
+  if (!info?.open || !data.length) return <div className="mp on-deep"><div className="mp-msg"><Ro mood="sleep" skin={me.skin} size={150} /><h1>{!info ? 'Không có khóa này' : !info.open ? `${info.name} chưa mở` : `${info.name} đang được soạn`}</h1><Link className="btn" to="/">Chọn khóa khác</Link></div></div>;
   return <Journey key={info.id} course={info} lessons={data} me={me} now={now} />;
 }
 
@@ -85,7 +87,7 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
   const flown = Math.max(0, ...lessons.map((l, i) => started(l) ? i + 1 : 0));
   // Bài mới tinh nhưng đã trả lời vài câu ôn tập: nói rõ em dừng ở câu mấy.
   const { data: detail } = useApi<LessonDetail>(!staff && next.lesson && next.lesson.quizScore == null ? `/lessons/${next.lesson.id}` : null);
-  if (detail && detail.id === next.lesson?.id && detail.quizAnswered > 0 && detail.quizScore == null) { next.text = `Em đang ôn tập dở bài ${detail.id}: đã trả lời ${detail.quizAnswered} trên ${detail.quizTotal} câu.`; next.to = `/bai/${detail.id}/on-tap`; next.cta = `Làm tiếp bài ${detail.id}`; }
+  if (detail && detail.id === next.lesson?.id && detail.quizAnswered > 0 && detail.quizScore == null) { next.text = `Em đang ôn tập dở bài ${noOf(detail.id)}: đã trả lời ${detail.quizAnswered} trên ${detail.quizTotal} câu.`; next.to = `/bai/${detail.id}/on-tap`; next.cta = `Làm tiếp bài ${noOf(detail.id)}`; }
 
   const view = useRef<HTMLDivElement>(null), ship = useRef<HTMLDivElement>(null), clip = useRef<SVGRectElement>(null), sky = useRef<HTMLDivElement>(null), btns = useRef<(HTMLButtonElement | null)[]>([]);
   const [box, setBox] = useState<{ w: number; h: number; vert: boolean }>();
@@ -117,7 +119,7 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
   /** w: độ nhanh (1/giây). 9 khi bấm nút hay cuộn, 45 khi bám theo chuột, 3.2 khi trôi theo đà. */
   const glide = useCallback((to: number, w = 9) => {
     const el = view.current!, k = geo!.vert ? 'scrollTop' : 'scrollLeft', max = geo!.vert ? geo!.h - el.clientHeight : geo!.w - el.clientWidth, c = cam.current;
-    c.aim = clamp(to, 0, max); c.w = w / 1000; if (calm()) { stopGlide(); el[k] = c.aim; return; } if (c.on) return;
+    c.aim = clamp(to, 0, max); c.w = w / 1000; if (calm()) { stopGlide(); el[k] = c.pos = c.aim; return; } if (c.on) return;
     c.on = true; c.pos = el[k]; let last = performance.now();
     const step = (ts: number) => {
       const dt = clamp(ts - last, 0, 50), off = c.pos - c.aim, b = c.v + c.w * off, e = Math.exp(-c.w * dt); last = ts;
@@ -164,7 +166,7 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
   const pos = (e: PE) => geo?.vert ? e.clientY : e.clientX;
   const down = (e: PE) => { stopGlide(); dragged.current = false; if (e.pointerType !== 'mouse' || e.button || !geo) return; drag.current = { x: pos(e), s: 0, moved: false }; };
   const move = (e: PE) => {
-    const d = drag.current, el = view.current!; if (!d) return; if (!d.moved && Math.abs(pos(e) - d.x) < 5) return;
+    const d = drag.current, el = view.current!; if (!d) return; if (!(e.buttons & 1)) { up(); return; } if (!d.moved && Math.abs(pos(e) - d.x) < 5) return;
     // Tính lại gốc ngay lúc bắt đầu kéo để bản đồ không giật mấy pixel đầu.
     if (!d.moved) { d.moved = dragged.current = true; d.x = pos(e); d.s = geo!.vert ? el.scrollTop : el.scrollLeft; el.setPointerCapture(e.pointerId); el.classList.add('drag'); }
     glide(d.s - (pos(e) - d.x), 45);
@@ -197,13 +199,13 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
       <svg className="mp-sat" width="74" height="40" viewBox="0 0 74 40"><path d="M2 10h22v20H2ZM50 10h22v20H50Z" fill="#3f63b0" /><path d="M13 10v20M2 20h22M61 10v20M50 20h22M24 20h26" stroke="#9db7ec" strokeWidth="2" /><rect x="28" y="9" width="18" height="22" rx="5" fill="#bfebf5" /><path d="M37 9V2" stroke="#bfebf5" strokeWidth="2.5" /><circle cx="37" cy="2.5" r="2.5" fill="#F5A08D" /></svg>
     </div>
     <header className="mp-top">
-      <div><Link className="mp-course" to="/"><ChevronLeft size={20} aria-hidden />{course.name}<span className="sr">, đổi khóa</span></Link><h1>{staff ? 'Xin chào' : 'Chào'} {me.name.trim().split(/\s+/).at(-1)}!</h1></div>
+      <div><Link className="mp-course" to="/"><ChevronLeft size={20} aria-hidden />{course.name}<span className="sr">, đổi khóa</span></Link><h1>{staff ? 'Xin chào' : 'Chào'} {callName(me.name)}!</h1></div>
       {!staff && <ul className="mp-stats">
         <li><Star size={22} fill="#FFD36E" color="#FFD36E" aria-hidden /><b>{me.stars}</b> sao</li>
         <li><Link to="/nhan-vat"><Gem size={22} /><b>{me.coins}</b> gem</Link></li>
         <li><Flame size={22} fill={me.streak ? '#F5A08D' : 'none'} color="#F5A08D" aria-hidden /><b>{me.streak}</b> ngày liền</li>
       </ul>}
-      <div className="mp-next"><p>{next.text}</p>{next.to && <Link className="btn" to={next.to}>{next.cta}</Link>}</div>
+      {next.text && <div className="mp-next"><p>{next.text}</p>{next.to && <Link className="btn" to={next.to}>{next.cta}</Link>}</div>}
     </header>
     <div className="mp-stage">
       <div className="mp-view" ref={view} onScroll={paint} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDragStart={(e) => e.preventDefault()}>
@@ -215,7 +217,7 @@ function Journey({ course, lessons, me, now }: { course: CourseSummary; lessons:
           </svg>
           <ol aria-label="Các bài học">{lessons.map((l, i) => { const p = geo.nodes[i + 1]; return <li key={l.id} style={{ left: p.x, top: p.y }} className={geo.vert ? (p.x < geo.w / 2 ? 'lab-r' : 'lab-l') : ''}>
             <button ref={(b) => { btns.current[i] = b; }} className={'mp-planet' + (l.open ? '' : ' locked') + (i + 1 === home ? ' now' : '')} style={{ '--i': i } as CSSProperties} onClick={() => pick(i + 1)} aria-haspopup="dialog">
-              <Orbit l={l} staff={staff} />{i + 1 === home && <span className="mp-moon" aria-hidden />}<Planet id={l.id} size={geo.size} locked={!l.open} /><span className="mp-no"><span className="sr">Bài </span>{l.id}</span>
+              <Orbit l={l} staff={staff} />{i + 1 === home && <span className="mp-moon" aria-hidden />}<Planet id={l.id} size={geo.size} locked={!l.open} /><span className="mp-no"><span className="sr">Bài </span>{noOf(l.id)}</span>
               <span className="mp-label"><strong>{l.title}</strong><State l={l} now={now} staff={staff} /></span>
             </button></li>; })}</ol>
           <div className="mp-ship" ref={ship} aria-hidden><div className={flying ? '' : 'idle'}>{staff ? <Ro mood={flying ? 'fly' : 'hi'} skin={me.skin} size={Math.max(66, geo.size * .62)} /> : <div className={'mp-own' + (flying ? ' fly' : '')}><Ship look={me.look} fly={flying} size={Math.max(74, geo.size * .74)} /></div>}</div></div>
@@ -240,10 +242,10 @@ function State({ l, now, staff }: { l: LessonSummary; now: number; staff: boolea
 }
 function Window({ l, now, staff, onClose }: { l: LessonSummary; now: number; staff: boolean; onClose: () => void }) {
   const go = useRef<HTMLAnchorElement>(null); useEffect(() => { go.current?.focus({ preventScroll: true }); }, []);
-  return <Port title={<><span className="mp-wno">Bài {l.id}</span>{l.title}</>} onClose={onClose}>
+  return <Port title={<><span className="mp-wno">Bài {noOf(l.id)}</span>{l.title}</>} onClose={onClose}>
     <div className={"mp-wplanet" + (l.open ? "" : " dim")}><Planet id={l.id} size={l.open && !staff ? 118 : 170} locked={!l.open} /></div>
     <p className="mp-tag">{l.tagline}</p>
-    {!l.open ? <p className="mp-locked">{l.opensAt ? <><b>Mở sau {left(l.opensAt, now)}</b>Lúc {when(l.opensAt)}</> : <><b>Bài này chưa mở</b>Thầy cô sẽ mở khi tới buổi học.</>}</p>
+    {!l.open ? <p className="mp-locked">{l.opensAt ? <><b>Mở sau {left(l.opensAt, now)}</b>Lúc {when(l.opensAt)}</> : <b>Bài này chưa mở</b>}</p>
       : <>{!staff && <><dl className="mp-dials"><Dial name="Ôn tập" v={l.quizScore} going={l.quizGoing} /><Dial name="Thực hành 1" v={l.th1} /><Dial name="Thực hành 2" v={l.th2} /></dl>
         {l.gameStars > 0 && <p className="mp-wstars"><Star size={18} fill="#FFD36E" color="#FFD36E" aria-hidden />{l.gameStars} sao trò chơi</p>}</>}
         <Link ref={go} className="btn" to={`/bai/${l.id}`}>Vào bài</Link></>}

@@ -32,7 +32,7 @@ export function Terminal({ run, stale, onAnswer, onJump, onRetry }: { run: RunSt
   }, [asking]);
   const e = done && run.phase === 'done' ? run.error : null;
   return <div className="pr-term" ref={box} tabIndex={0} role="log" aria-label="Màn hình chạy chương trình">
-    {run.phase === 'idle' ? <p className="pr-note">Bấm “Chạy” để xem chương trình của em in ra gì. Khi chương trình hỏi, em gõ câu trả lời ngay tại đây.</p> : <>
+    {run.phase === 'idle' ? null : <>
       <div className="pr-out">{pieces(text).map((p, i) => <Fragment key={i}>{p.typed ? <b>{p.t}</b> : p.t}</Fragment>)}
         {asking && <form className="pr-ask" onSubmit={(ev) => { ev.preventDefault(); onAnswer(v); }}><input ref={field} value={v} onChange={(ev) => setV(ev.target.value.normalize('NFC'))} aria-label="Gõ câu trả lời cho chương trình rồi nhấn Enter" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="send" /><button aria-label="Gửi câu trả lời"><CornerDownLeft size={20} /></button></form>}</div>
       {run.phase === 'loading' && <p className="pr-note">Đang bật Python, chờ vài giây nhé. Chương trình sẽ tự chạy ngay khi xong.</p>}

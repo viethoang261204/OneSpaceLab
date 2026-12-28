@@ -87,10 +87,9 @@ export type Slot = 'do' | 'tau' | 'lua' | 'vong' | 'ban' | 'canh';
 /** Nhân vật của em: trang phục, tên lửa, đuôi lửa, đồ bay quanh tàu, bạn đồng hành, bối cảnh. gender null = chưa chọn. */
 export interface Look { gender: 'nam' | 'nu' | null; do: string; tau: string; lua: string; vong: string | null; ban: string | null; canh: string }
 /** Số liệu để xét điều kiện mua món hiếm. */
-export type Feats = Record<'lessons' | 'boss' | 'perfect', number>;
-export interface Certificate { course: number; courseName: string; kind: 'cat-canh' | 'nua-chang' | 've-dich'; need: number; done: number; at: string | null; score: number | null }
+export type Feats = Record<'lessons' | 'courses' | 'boss' | 'perfect', number>;
 /** Một khóa học, tính riêng cho người đang xem. */
-export interface CourseSummary { id: number; name: string; blurb: string; open: boolean; lessons: number; openLessons: number; done: number; score: number | null }
+export interface CourseSummary { id: number; subject: string; name: string; blurb: string; open: boolean; lessons: number; openLessons: number; done: number; score: number | null }
 /** Luật mở khóa. Ưu tiên: học sinh > lớp > mặc định (chỉ Khóa 1 mở sẵn). */
 export interface CourseRule { scope: 'class' | 'student'; scopeId: number; courseId: number; open: boolean }
 /** Bảng điều khiển khóa học của một lớp, cho giảng viên. */
@@ -105,13 +104,16 @@ export interface LessonSummary {
   score: number | null; // trung bình các phần đã làm
   gameStars: number; // tổng sao game trong bài
   quizGoing: boolean; // đang ôn tập dở: đã trả lời vài câu, chưa nộp
-  done: boolean; // đủ ôn tập + 2 thực hành
+  done: boolean; // xong ôn tập và cả 2 bài thực hành đạt hết kiểm tra
 }
-export interface TeacherComment { task: 1 | 2; author: string; text: string; at: string }
 export interface GameProgress { gameId: GameId; best: number; stars: number; plays: number }
+export type Lang = 'vi' | 'en';
 export interface SubmissionInfo {
+  lang: Lang; // đề em làm là tiếng Việt hay tiếng Anh, để chấm lại bằng đúng bộ kiểm tra
   id: number; task: 1 | 2; code: string; passed: number; total: number;
-  autoScore: number; teacherScore: number | null; comment: string | null; commentBy: string | null; at: string;
+  score: number; // máy chấm: % kiểm tra đạt
+  tries: number; // số lần đã nộp bài này
+  at: string;
 }
 export interface LessonDetail extends LessonSummary {
   objectives: string[]; cards: Flashcard[];
@@ -119,15 +121,14 @@ export interface LessonDetail extends LessonSummary {
   practice: (PracticeTask & { solution?: undefined })[];
   games: { id: GameId; enabled: boolean; best: number; stars: number; plays: number }[];
   gameData: GameData;
-  submissions: SubmissionInfo[]; // bài mới nhất của mỗi task
-  comments: TeacherComment[];
+  submissions: SubmissionInfo[]; // lần nộp điểm cao nhất của mỗi task
 }
 export interface QuizState {
   attemptId: number; questions: PublicQuestion[];
   answered: Record<string, { value: AnswerValue; result: AnswerResult }>;
   finished: boolean; score: number | null;
 }
-export interface Reward { stars: number; coins: number; newCerts: Certificate[] }
+export interface Reward { stars: number; coins: number; newBadges: string[] } // mã huy hiệu, như "boss:3"
 
 export interface FeedbackMessage { author: string; role: Role; text: string; at: string }
 export interface FeedbackTicket {
@@ -135,11 +136,9 @@ export interface FeedbackTicket {
   topic: 'bai-hoc' | 'cham-diem' | 'loi-ky-thuat' | 'gop-y'; title: string;
   status: 'moi' | 'dang-xu-ly' | 'da-xong'; createdAt: string; messages: FeedbackMessage[];
 }
-export interface LeaderRow { id: number; name: string; className: string | null; stars: number; look: Look; me: boolean }
-export interface ClassInfo { id: number; name: string; teacherId: number | null; teacherName: string | null; students: number }
-export interface GradebookCell { score: number | null; quiz: number | null; th1: number | null; th2: number | null; pending: number }
+export interface ClassInfo { id: number; name: string; teacherId: number | null; teacherName: string | null; students: number; waiting: number /* dự án chờ duyệt */ }
+export interface GradebookCell { score: number | null; quiz: number | null; th1: number | null; th2: number | null }
 export interface GradebookRow { id: number; name: string; username: string; stars: number; lastActive: string | null; lessons: Record<number, GradebookCell> }
-export interface PendingItem { submissionId: number; studentId: number; student: string; className: string; lessonId: number; task: 1 | 2; autoScore: number; at: string }
 
 export interface AdminUser {
   id: number; username: string; name: string; role: Role; classId: number | null; className: string | null;
@@ -149,6 +148,19 @@ export type AccessScope = 'all' | 'class' | 'student';
 export interface AccessRule { scope: AccessScope; scopeId: number; lessonId: number; open: boolean; opensAt: string | null } // scopeId = 0 khi scope = 'all'
 export interface AdminOverview {
   students: number; teachers: number; classes: number; openLessons: number; activeToday: number;
-  submissionsWeek: number; pending: number; openTickets: number;
+  submissionsWeek: number; openTickets: number; waitingProjects: number;
   daily: { day: string; active: number }[]; // 14 ngày
 }
+
+/* ---------- Dự án cuối khóa và chứng nhận ---------- */
+export type ProjectStatus = 'nhap' | 'cho-duyet' | 'can-sua' | 'dat';
+export interface ProjectInfo { title: string; summary: string; code: string; link: string; status: ProjectStatus; note: string; reviewer: string | null; reviewedAt: string | null; submittedAt: string | null; updatedAt: string }
+export interface Certificate { id: number; no: string; courseId: number; courseName: string; student: string; project: string; giver: string | null; at: string }
+/** Dự án của một khóa, cho học sinh. open: được làm và gửi. byTeacher: thầy cô đang khoá phần này với cả lớp. */
+export interface ProjectSlot { courseId: number; courseName: string; open: boolean; byTeacher: boolean; lessons: number; lessonsDone: number; project: ProjectInfo | null; certificate: Certificate | null }
+/** Dự án một khóa của cả lớp, cho giảng viên. rule: null = tự mở khi từng em học xong khóa. */
+export interface ProjectBoard {
+  classId: number; course: number; courses: { id: number; name: string; waiting: number }[]; lessons: number; rule: boolean | null;
+  rows: { id: number; name: string; username: string; open: boolean; courseOpen: boolean; lessonsDone: number; project: { title: string; status: ProjectStatus; submittedAt: string | null } | null; certificate: number | null }[];
+}
+export interface ProjectReview { student: { id: number; name: string; classId: number; className: string }; course: { id: number; name: string }; lessons: number; lessonsDone: number; project: ProjectInfo; certificate: Certificate | null }

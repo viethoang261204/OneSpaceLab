@@ -18,5 +18,3 @@ services:
         value: admin
       - key: ADMIN_PASSWORD # tự đặt trong trang Render
         sync: false
-      - key: SEED_DEMO # "1" = nạp học sinh giả khi database còn trống; đổi thành "0" khi dùng thật
-        value: "0"

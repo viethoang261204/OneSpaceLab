@@ -60,7 +60,7 @@
 .mp-planet:not(.locked) > svg:not(.mp-orbit) { animation: mp-bob 5s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -1.7s); } @keyframes mp-bob { from { transform: translateY(-3px) rotate(-2deg); } to { transform: translateY(3px) rotate(2deg); } }
 .mp-moon { position: absolute; inset: -7%; border-radius: 50%; animation: mp-spin 9s linear infinite; pointer-events: none; } .mp-moon::before { content: ''; position: absolute; left: 50%; top: 0; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--sun); box-shadow: inset -4px -3px 0 var(--sun-deep); } @keyframes mp-spin { to { transform: rotate(1turn); } }
 .mp-ship .idle { animation: mp-idle 2.2s ease-in-out infinite alternate; } @keyframes mp-idle { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
-@media (max-width: 760px) { .mp-sat { scale: .75; } .mp-shoot { width: 100px; } }
+@media (max-width: 760px) { .mp-moon { display: none; } .mp-sat { scale: .75; } .mp-shoot { width: 100px; } }
 @media (prefers-reduced-motion: reduce) { .mp-shoot, .mp-sat { display: none; } }
 /* Tàu của em quay sẵn 38 độ khi bay, giống dáng bay của Rô, để đầu tàu chúi đúng hướng. */
 .mp-own { transition: transform .3s var(--ease); } .mp-own.fly { transform: rotate(38deg); }

@@ -13,15 +13,14 @@
 
 .dn-fly { position: absolute; animation: dn-in 1s var(--ease); }
 @keyframes dn-in { from { translate: var(--in); scale: .5; } }
-.dn-head, .dn-sway { transform-origin: 50% 77.5%; }
+.dn-head, .dn-neck, .dn-sway { transform-origin: 50% 77.5%; }
 .dn-head { transition: rotate .55s cubic-bezier(.3, 1.5, .5, 1); }
 .dn-sway { animation: dn-sway 3.4s ease-in-out infinite alternate; }
 @keyframes dn-sway { from { rotate: -2deg; } to { rotate: 2.5deg; } }
-.dn.go .dn-fly { animation: dn-go var(--launch) cubic-bezier(.6, 0, .85, .55) forwards; }
 .dn.go .dn-sway { animation: none; }
-@keyframes dn-go { to { translate: var(--dx) var(--dy); } }
-.dn-trail { stroke: var(--foam); stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: dn-trail var(--launch) cubic-bezier(.6, 0, .85, .55) forwards; }
-@keyframes dn-trail { to { stroke-dashoffset: 0; } }
+/* Lúc bay: Login.tsx tự vẽ vị trí tàu và tấm màn trắng theo từng khung hình. */
+.dn-over, .dn-tow { pointer-events: none; } .dn-tow { position: absolute; inset: 0; }
+.dn-veil { position: fixed; inset: 0; z-index: 1000; background: var(--foam); pointer-events: none; }
 
 .dn-form { position: relative; display: grid; gap: 4px; width: min(400px, 100%); margin: var(--top) auto 0; padding: 4px 24px 16px; }
 .dn-logo { width: 164px; height: auto; margin-left: -3px; }
@@ -32,14 +31,14 @@
 .dn-err { min-height: 21px; font-size: .9rem; line-height: 1.45; font-weight: 500; color: var(--bad); }
 .dn-submit { width: 100%; min-height: 52px; font-size: 1.06rem; margin-bottom: 4px; } .dn-submit[aria-disabled='true'] { cursor: progress; }
 .dn-help { margin-top: 6px; font-size: .92rem; color: var(--ink-2); }
-.dn-trial { margin-top: 4px; font-size: .88rem; color: var(--ink-2); } .dn-trial div { display: flex; gap: 18px; }
-.dn-trial button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--teal-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
 .dn.wide { display: grid; align-items: center; }
 .dn.wide .dn-form { width: 360px; margin: 0 0 0 var(--pad); padding: 28px 0; gap: 6px; }
 .dn.wide .dn-logo { width: 246px; margin-bottom: 20px; }
 .dn.wide .dn-form h1 { font-size: 2.3rem; margin-bottom: 12px; }
-.dn.wide .dn-help { margin-top: 12px; } .dn.wide .dn-trial { margin-top: 16px; }
+.dn.wide .dn-help { margin-top: 12px; }
 /* Ngôi sao riêng của Rô bị xoay theo tàu nên trông lệch với sao trên trời. */
 .dn-fly svg > path { display: none; }
 .dn-app { margin: 0 0 14px; line-height: 1.45; } .dn-app b { font-weight: 700; }
+.dn-form .lang { justify-self: center; margin: 6px 0 0; } .dn-form .lang > button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 99px; font: inherit; font-weight: 600; color: var(--teal-ink); } .dn-form .lang > button:hover { background: #e3f4f9; } .dn-form .lang i { display: grid; }
+.dn-form .lang-menu { position: absolute; left: 50%; right: auto; bottom: calc(100% + 6px); translate: -50% 0; }

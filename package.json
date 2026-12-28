@@ -11,11 +11,11 @@
     "dev:api": "node --watch server/index.ts",
     "dev:web": "vite",
     "build": "node scripts/copy-pyodide.mjs && vite build",
-    "build:pages": "node scripts/copy-pyodide.mjs && vite build --config demo/vite.config.ts",
     "start": "node server/index.ts",
     "check": "tsc --noEmit",
-    "content": "node scripts/check-content.ts",
-    "test": "node --test server/*.test.ts"
+    "content": "node scripts/check-content.ts && node scripts/check-content.ts --en",
+    "i18n": "node scripts/check-i18n.ts",
+    "test": "npm run i18n && node --test server/*.test.ts"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",
@@ -23,6 +23,8 @@
     "@fontsource-variable/josefin-sans": "^5.3.1",
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/philosopher": "^6.0.1",
+    "@fontsource/plus-jakarta-sans": "^6.0.1",
     "@uiw/react-codemirror": "^4.25.15",
     "@vitejs/plugin-react": "^6.4.0",
     "express": "^5.3.0",

@@ -1,9 +1,10 @@
-// node scripts/check-content.ts [số bài...]  – kiểm tra cấu trúc và CHẠY THẬT mọi đoạn Python của bài.
+// node scripts/check-content.ts [--en] [số bài...]  – kiểm tra cấu trúc và CHẠY THẬT mọi đoạn Python của bài.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import type { LessonContent } from '../shared/types.ts';
 import { GAME_IDS } from '../shared/types.ts';
-const ids = process.argv.slice(2).length ? process.argv.slice(2).map(Number) : Array.from({ length: 10 }, (_, i) => i + 1);
+const EN = process.argv.includes('--en'), args = process.argv.slice(2).filter((a) => a !== '--en');
+const ids = args.length ? args.map(Number) : Array.from({ length: 10 }, (_, i) => i + 1);
 const worker = readFileSync(new URL('../src/lib/python.worker.ts', import.meta.url), 'utf8');
 const setup = /const SETUP = `([\s\S]*?)`;/.exec(worker)![1].replace(/\\\\/g, '\\');
 const driver = setup + `
@@ -13,7 +14,7 @@ for j in jobs:
     if j.get("syntax"):
         try: compile(j["code"], "x", "exec"); res.append(["", False, None])
         except SyntaxError as e: res.append(["", False, ["SyntaxError", e.msg, e.lineno]])
-    else: res.append(list(_os_run(j["code"], j["inputs"], 1)))
+    else: res.append(list(_os_run(j["code"], j["inputs"], 1, ${EN ? 'True' : 'False'})))
 sys.stdout.buffer.write(json.dumps(res).encode())`;
 type R = [string, boolean, [string, string, number] | null];
 function py(jobs: object[]): R[] {
@@ -23,7 +24,7 @@ function py(jobs: object[]): R[] {
 const plain = (s: string) => s.replace(/[\x02\x03]/g, ''), tidy = (s: string) => s.split('\n').map((l) => l.trimEnd()).join('\n').trim();
 let bad = 0;
 for (const id of ids) {
-  const url = new URL(`../content/lesson${String(id).padStart(2, '0')}.ts`, import.meta.url); const errs: string[] = [], warns: string[] = [];
+  const url = new URL(`../content/${EN ? 'en/' : ''}lesson${String(id).padStart(2, '0')}.ts`, import.meta.url); const errs: string[] = [], warns: string[] = [];
   const no = (c: unknown, m: string) => { if (!c) errs.push(m); };
   if (!existsSync(url)) { console.log(`Bài ${id}: CHƯA CÓ`); bad++; continue; }
   try {
@@ -58,6 +59,10 @@ for (const id of ids) {
         const bare = code.replace(/#[^\n]*/g, ''); ok &&= (x.mustUse ?? []).every((m) => new RegExp(m, 'mu').test(bare)) && !(x.forbid ?? []).some((m) => new RegExp(m, 'mu').test(bare));
         if (who === 'giải') no(ok, `TH${p.id} "${x.name}": bài giải không đạt, in ra ${JSON.stringify(out)} ${r[2] ?? ''}`); else if (ok && ++starterOk === p.tests.length) errs.push(`TH${p.id}: bài khởi đầu đã đạt hết kiểm tra`); } });
       jobs.push({ code: p.solution, inputs: p.sample.inputs, then: (r) => no(tidy(plain(r[0])) === tidy(p.sample.output), `TH${p.id}: sample.output khác thực tế ${JSON.stringify(plain(r[0]))}`) });
+    }
+    if (EN) { // bản tiếng Anh phải khớp cấu trúc bản tiếng Việt: điểm và tiến độ dùng chung
+      const vi: LessonContent = (await import(url.href.replace('/en/', '/'))).default, shape = (x: LessonContent) => JSON.stringify([x.id, x.course, x.games, x.cards.length, x.objectives.length, x.questions.map((q) => [q.id, q.part, q.kind, q.kind === 'choice' || q.kind === 'bool' ? q.answer : q.kind === 'blank' ? q.answers.length : q.kind === 'order' ? q.lines.length : q.kind === 'match' ? q.pairs.length : 0]), x.practice.map((p) => [p.id, p.kind, p.kind === 'python' ? p.tests.map((t) => t.inputs.length) : p.checks.map((c) => c.must)])]);
+      no(shape(l) === shape(vi), 'cấu trúc khác bản tiếng Việt'); const left = JSON.stringify(l).match(/[ăâđêôơưĂÂĐÊÔƠƯạ-ỹẠ-Ỹảẻỉỏủ][^"]{0,40}/g); no(!left, 'còn tiếng Việt: ' + left?.slice(0, 5).join(' | '));
     }
     const out = py(jobs.map(({ then: _t, ...j }) => j)); jobs.forEach((j, i) => j.then(out[i]));
   } catch (e) { errs.push((e as Error).message.slice(0, 600)); }

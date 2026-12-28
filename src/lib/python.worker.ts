@@ -3,7 +3,7 @@ let py: any;
 const SETUP = `
 import sys, builtins, types, random
 class _NeedInput(BaseException): pass
-def _os_run(code, inputs, seed):
+def _os_run(code, inputs, seed, en=False):
     out, todo, halt = [], list(inputs), []
     # Hết input thì dừng hẳn: "except:" trần của học sinh không được nuốt _NeedInput rồi chạy tiếp.
     def _trace(frame, event, arg):
@@ -14,7 +14,7 @@ def _os_run(code, inputs, seed):
         def write(self, s):
             if halt: raise _NeedInput()
             W.n += len(s)
-            if W.n > 60000: raise RuntimeError("In ra quá nhiều chữ. Kiểm tra lại vòng lặp.")
+            if W.n > 60000: raise RuntimeError("Too much output. Check your loop." if en else "In ra quá nhiều chữ. Kiểm tra lại vòng lặp.")
             out.append(s); return len(s)
         def flush(self): pass
     def _input(prompt=""):
@@ -30,9 +30,9 @@ def _os_run(code, inputs, seed):
         def __init__(self, t): self.output_text = t
     class I:
         def create(self, model=None, input=None, **k):
-            if not model: raise TypeError("Thiếu model")
-            if not str(input or "").strip(): raise ValueError("Câu hỏi đang trống")
-            return R("[Gemini mô phỏng] Em vừa hỏi: " + str(input))
+            if not model: raise TypeError("Missing model" if en else "Thiếu model")
+            if not str(input or "").strip(): raise ValueError("The question is empty" if en else "Câu hỏi đang trống")
+            return R(("[Simulated Gemini] You asked: " if en else "[Gemini mô phỏng] Em vừa hỏi: ") + str(input))
     class C:
         def __init__(self, **k): self.interactions = I()
     gg.Client = C; g.genai = gg; sys.modules["google"], sys.modules["google.genai"] = g, gg
@@ -55,13 +55,18 @@ def _os_run(code, inputs, seed):
     if halt: need, err = True, None
     return "".join(out), need, err
 `;
+/** Code của học sinh cũng chạy trên máy thầy cô khi xem bài. Tắt mọi đường gọi mạng để code đó không mượn được phiên đăng nhập của thầy cô. */
+function lock() {
+  for (const k of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'Worker', 'SharedWorker', 'BroadcastChannel', 'importScripts', 'indexedDB', 'caches'])
+    for (let o: any = self; o; o = Object.getPrototypeOf(o)) if (Object.hasOwn(o, k) && !Reflect.deleteProperty(o, k)) Object.defineProperty(o, k, { value: undefined });
+}
 const ready = (async () => {
   const url = new URL(import.meta.env.BASE_URL + 'pyodide/pyodide.mjs', self.location.origin).href;
   const { loadPyodide } = await import(/* @vite-ignore */ url);
-  py = await loadPyodide({ indexURL: new URL(import.meta.env.BASE_URL + 'pyodide/', self.location.origin).href }); py.runPython(SETUP); postMessage({ ready: true });
+  py = await loadPyodide({ indexURL: new URL(import.meta.env.BASE_URL + 'pyodide/', self.location.origin).href }); py.runPython(SETUP); lock(); postMessage({ ready: true });
 })().catch((e) => postMessage({ fatal: String(e?.message ?? e) }));
-onmessage = async (ev: MessageEvent<{ id: number; code: string; inputs: string[]; seed: number }>) => {
-  await ready; if (!py) return; const { id, code, inputs, seed } = ev.data;
-  const f = py.globals.get('_os_run'), r = f(code, py.toPy(inputs), seed); const [out, need, err] = r.toJs(); r.destroy(); f.destroy();
+onmessage = async (ev: MessageEvent<{ id: number; code: string; inputs: string[]; seed: number; en: boolean }>) => {
+  await ready; if (!py) return; const { id, code, inputs, seed, en } = ev.data;
+  const f = py.globals.get('_os_run'), r = f(code, py.toPy(inputs), seed, en); const [out, need, err] = r.toJs(); r.destroy(); f.destroy();
   postMessage({ id, out, need, err: err ?? null });
 };

@@ -24,7 +24,7 @@ interface S { stage: Stage; hp: number; hearts: number; combo: number; best: num
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export function Game({ data, lessonId, skin, onFinish }: GameProps) {
-  const art = BOSSES[lessonId] ? lessonId : 1, boss = BOSSES[art], root = useRef<HTMLDivElement>(null), [deck] = useState(() => new Deck(data));
+  const art = (lessonId - 1) % 10 + 1, boss = BOSSES[art], root = useRef<HTMLDivElement>(null), [deck] = useState(() => new Deck(data));
   const [s, set] = useState<S>({ stage: 'intro', hp: HP, hearts: HEARTS, combo: 0, best: 0, right: 0, asked: 0, phase: 1, q: null, picked: null, late: false, act: 'none', impact: false, ko: 0, line: boss.hello });
   const [paused, setPaused] = useState(false); const now = useRef(s); now.current = s;
   const patch = useCallback((p: Partial<S>) => { now.current = { ...now.current, ...p }; set(now.current); }, []);

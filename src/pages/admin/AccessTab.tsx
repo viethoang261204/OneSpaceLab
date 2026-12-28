@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Clock, Lock, LockOpen, Search, TriangleAlert, Undo2, X } from 'lucide-react';
 import type { AccessRule, AccessScope, AdminUser, ClassInfo } from '../../../shared/types.ts';
-import { COURSES, GAMES } from '../../../shared/catalog.ts';
+import { COURSES, GAMES, noOf } from '../../../shared/catalog.ts';
 import { useApi } from '../../lib/api.ts';
 import { ErrorBox, Loading, Port } from '../../ui/kit.tsx';
 import { Planet } from '../../ui/Planet.tsx';
@@ -10,7 +10,6 @@ import { applyChange, courseOpen, effectOfRule, resolve, ruleOf, shortTime, toLo
 import type { AccessChange, Effect } from './access.ts';
 import { plain } from './people.ts';
 
-const COUNT = 10;
 const STATE = { open: 'Đang mở', soon: 'Hẹn mở', locked: 'Đang khoá' } as const;
 const stateText = (e: Effect) => e.state === 'soon' ? `Mở lúc ${shortTime(e.at!)}` : STATE[e.state];
 
@@ -19,7 +18,7 @@ export function AccessTab() {
   const users = useApi<AdminUser[]>('/admin/users'), classes = useApi<ClassInfo[]>('/admin/classes');
   const [params, setParams] = useSearchParams();
   const [now, setNow] = useState(Date.now);
-  const [ask, setAsk] = useState<Ask | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null), [course, setCourse] = useState(COURSES[0].id);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 10000); return () => clearInterval(t); }, []);
 
   if (!data) return access.error ? <ErrorBox message={access.error} onRetry={access.reload} /> : <Loading label="Đang tải trạng thái bài học" />;
@@ -38,8 +37,9 @@ export function AccessTab() {
 
   /** Bài mở thật với em này: khóa phải mở và bài phải mở. */
   const enters = (rules: AccessRule[], s: AdminUser, id: number) => courseOpen(data.courseRules, s.id, s.classId, data.lessons.find((l) => l.id === id)?.course ?? 1) && resolve(rules, { studentId: s.id, classId: s.classId }, id, now).state === 'open';
-  const ids = [...new Set([...Array.from({ length: COUNT }, (_, i) => i + 1), ...data.lessons.map((l) => l.id)])].sort((a, b) => a - b);
-  const have = data.lessons.map((l) => l.id);
+  // Mở, khoá theo từng khóa: "Mở tất cả" chỉ tác động lên khóa đang chọn.
+  const cid = COURSES.some((c) => c.id === course) ? course : COURSES[0].id, courseName = COURSES.find((c) => c.id === cid)!.name;
+  const ids = data.lessons.filter((l) => l.course === cid).map((l) => l.id).sort((a, b) => a - b), have = ids;
   const openCount = have.filter((id) => resolve(data.rules, target, id, now).state === 'open').length;
   const send = (lessonIds: number[], open: boolean | null, more: Partial<AccessChange> = {}, done?: string) => access.change({ scope, scopeId, lessonIds, open, ...more }, done);
   const overridesOf = (lessonId: number): Override[] => scope === 'student' ? [] : data.rules.flatMap((r) => {
@@ -61,11 +61,11 @@ export function AccessTab() {
         {scope === 'student' && (users.error ? <p>{users.error}</p> : <StudentPicker students={students} value={student} onPick={(id) => go('student', id)} />)}
       </div>
       {ready ? <div className="qt-launch">
-        <div><p className="qt-count"><strong>{openCount}</strong><span>/{have.length || COUNT} bài đang mở<br />cho {who}</span></p>
+        <div><p className="qt-count"><strong>{openCount}</strong><span>/{have.length} bài đang mở<br />{courseName}, cho {who}</span></p>
           <p className="qt-save" role="status">{access.saving ? 'Đang lưu' : ''}</p></div>
         <div className="qt-actions">
-          <button className="btn" disabled={!have.length} onClick={() => setAsk({ open: true, ids: have })}><LockOpen size={20} aria-hidden />{scope === 'all' ? 'Mở tất cả bài cho mọi học sinh' : 'Mở tất cả bài'}</button>
-          <button className="btn quiet" disabled={!have.length} onClick={() => setAsk({ open: false, ids: have })}><Lock size={18} aria-hidden />Khoá tất cả</button>
+          <button className="btn" disabled={!have.length} onClick={() => setAsk({ open: true, ids: have })}><LockOpen size={20} aria-hidden />{scope === 'all' ? 'Mở cả khóa cho mọi học sinh' : 'Mở cả khóa'}</button>
+          <button className="btn quiet" disabled={!have.length} onClick={() => setAsk({ open: false, ids: have })}><Lock size={18} aria-hidden />Khoá cả khóa</button>
         </div>
       </div> : <p className="qt-hint">{scope === 'class' ? 'Chọn một lớp để xem và mở bài riêng cho lớp đó.' : 'Gõ tên hoặc tên đăng nhập để tìm học sinh.'}</p>}
     </section>
@@ -73,8 +73,8 @@ export function AccessTab() {
     {users.error && scope !== 'student' && <ErrorBox message={'Chưa tải được danh sách học sinh nên không đếm được số em vào được bài. ' + users.error} onRetry={users.reload} />}
 
     {ready && <section className="qt-list" aria-label={`Danh sách bài cho ${who}`}>
-      {have.length < COUNT && <p className="qt-note">{have.length ? `${COUNT - have.length} bài chưa có nội dung nên chưa mở được.` : 'Chưa bài nào có nội dung nên chưa mở được.'} Khi nội dung được đưa lên, công tắc sẽ dùng được.</p>}
-      <div className="qt-course"><h2>{COURSES[0].name}</h2><p>Học sinh vào được bài khi cả khóa và bài đều mở. <Link to={'/giang-vien?muc=khoa-hoc' + (klass ? `&lop=${klass.id}` : '')}>Mở khóa cho lớp</Link></p></div>
+      {!have.length && <p className="qt-note">{courseName} chưa có bài học.</p>}
+      <div className="qt-course">{COURSES.length > 1 ? <label className="gv-pick"><span className="sr">Khóa học</span><select className="input" value={cid} onChange={(e) => setCourse(Number(e.target.value))}>{COURSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label> : <h2>{courseName}</h2>}<p><Link to={'/giang-vien?muc=khoa-hoc' + (klass ? `&lop=${klass.id}` : '')}>Mở khóa cho lớp</Link></p></div>
       <ul>{ids.map((id) => {
         const own = ruleOf(data.rules, scope, scopeId, id), eff = resolve(data.rules, target, id, now);
         const without = resolve(data.rules.filter((r) => r !== own), target, id, now);
@@ -82,13 +82,13 @@ export function AccessTab() {
           reach={scope === 'student' || !users.data ? null : { n: group.filter((s) => enters(data.rules, s, id)).length, of: group.length }}
           overrides={overridesOf(id)} onVisit={go}
           onToggle={(open) => !open && scope === 'all' ? setAsk({ open: false, ids: [id] }) : send([id], open)}
-          onSchedule={(at) => send([id], true, { opensAt: at }, `Đã hẹn mở bài ${id} lúc ${shortTime(at)}.`)}
+          onSchedule={(at) => send([id], true, { opensAt: at }, `Đã hẹn mở bài ${noOf(id)} lúc ${shortTime(at)}.`)}
           onInherit={() => send([id], null)}
-          onClear={() => send([id], own ? own.open : null, { opensAt: own?.opensAt, clearOverrides: true }, `Đã xoá luật riêng của bài ${id}.`)} />;
+          onClear={() => send([id], own ? own.open : null, { opensAt: own?.opensAt, clearOverrides: true }, `Đã xoá luật riêng của bài ${noOf(id)}.`)} />;
       })}</ul>
     </section>}
 
-    <section className="qt-games"><div><h2>Trò chơi</h2><p>Áp dụng cho mọi học sinh, ở mọi bài.</p></div>
+    <section className="qt-games"><div><h2>Trò chơi</h2></div>
       <ul>{data.games.map((g) => <li key={g.id}><label><span><b>{GAMES[g.id].name}</b><small>{GAMES[g.id].skill}</small></span><input type="checkbox" role="switch" className="switch" checked={g.enabled} onChange={(e) => access.setGame(g.id, e.target.checked)} /></label></li>)}</ul>
     </section>
 
@@ -97,14 +97,14 @@ export function AccessTab() {
       outcome={(clear) => { if (!users.data) return null; const rules = applyChange(data.rules, { scope, scopeId, lessonIds: ask.ids, open: ask.open, clearOverrides: clear });
         const opened = (s: AdminUser) => ask.ids.filter((id) => enters(rules, s, id)).length;
         return { n: group.filter((s) => ask.open ? opened(s) === ask.ids.length : opened(s) === 0).length, of: group.length }; }}
-      onConfirm={(clear) => { send(ask.ids, ask.open, scope === 'all' ? { clearOverrides: clear } : {}, `Đã ${ask.open ? 'mở' : 'khoá'} ${ask.ids.length === 1 ? 'bài ' + ask.ids[0] : ask.ids.length + ' bài'} cho ${who}.`); setAsk(null); }} />}
+      onConfirm={(clear) => { send(ask.ids, ask.open, scope === 'all' ? { clearOverrides: clear } : {}, `Đã ${ask.open ? 'mở' : 'khoá'} ${ask.ids.length === 1 ? 'bài ' + noOf(ask.ids[0]) : ask.ids.length + ' bài'} cho ${who}.`); setAsk(null); }} />}
   </>;
 }
 
 interface Ask { open: boolean; ids: number[] }
 function ConfirmPort({ ask, scope, who, overrides, outcome, onClose, onConfirm }: { ask: Ask; scope: AccessScope; who: string; overrides: number; outcome: (clear: boolean) => { n: number; of: number } | null; onClose: () => void; onConfirm: (clear: boolean) => void }) {
   const [clear, setClear] = useState(false);
-  const what = ask.ids.length === 1 ? `bài ${ask.ids[0]}` : `${ask.ids.length} bài`, verb = ask.open ? 'Mở' : 'Khoá', r = outcome(clear);
+  const what = ask.ids.length === 1 ? `bài ${noOf(ask.ids[0])}` : `${ask.ids.length} bài`, verb = ask.open ? 'Mở' : 'Khoá', r = outcome(clear);
   return <Port title={`${verb} ${what} cho ${who}?`} onClose={onClose} width={560}>
     <p>{ask.open ? 'Các bài mở ngay. Giờ hẹn cũ của những bài này sẽ bị bỏ.' : 'Học sinh sẽ không vào được cho tới khi mở lại. Điểm và bài đã nộp vẫn còn.'}</p>
     {overrides > 0 && <label className="qt-check"><input type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} /><span><b>Xoá luật riêng của lớp và học sinh</b><small>Đang có {overrides} luật riêng ở {ask.ids.length === 1 ? 'bài này' : 'các bài này'}. Luật riêng luôn thắng luật chung, nên không xoá thì chúng vẫn giữ nguyên.</small></span></label>}
@@ -121,26 +121,26 @@ function LessonRow({ id, title, scope, own, effect, without, reach, overrides, n
   const [edit, setEdit] = useState(false);
   const missing = title === undefined, open = effect.state === 'open' && !missing;
   const against = overrides.filter((o) => o.effect.state !== effect.state || o.effect.at !== effect.at);
-  const parent = without.from === 'class' ? 'lớp' : 'chung';
+  const parent = without.from === 'class' ? 'luật của lớp' : 'luật chung';
   const source = scope === 'all' ? null : own ? (scope === 'class' ? 'Luật riêng của lớp' : 'Luật riêng của em') : effect.from === 'class' ? 'Theo lớp' : 'Theo chung';
   const share = missing ? 0 : reach?.of ? reach.n / reach.of : open ? 1 : 0;
   return <li className={`qt-row ${missing ? 'missing' : effect.state}`}>
     <div className="qt-port" aria-hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" /><circle className="on" cx="32" cy="32" r="29" pathLength={100} strokeDasharray={`${share * 100} 100`} /></svg><Planet id={id} size={44} locked={!open} /></div>
     <div className="qt-info">
-      <h3>Bài {id}{title && <span>{title}</span>}</h3>
+      <h3>Bài {noOf(id)}{title && <span>{title}</span>}</h3>
       {missing ? <p>Chưa có nội dung</p> : <p><b className={'qt-state ' + effect.state}>{effect.state === 'open' ? <LockOpen size={16} aria-hidden /> : effect.state === 'soon' ? <Clock size={16} aria-hidden /> : <Lock size={16} aria-hidden />}{stateText(effect)}</b>
         {source && <span className={'tag ' + (own ? 'warn' : '')}>{source}</span>}
         {reach && reach.of > 0 && <span>{reach.n}/{reach.of} em vào được</span>}</p>}
     </div>
     {!missing && <div className="qt-ctl">
-      {own && scope !== 'all' && <button className="btn quiet small" title={`Bài sẽ thành: ${stateText(without)}`} onClick={onInherit}><Undo2 size={17} aria-hidden />Dùng theo luật {parent}</button>}
+      {own && scope !== 'all' && <button className="btn quiet small" title={`Bài sẽ thành: ${stateText(without)}`} onClick={onInherit}><Undo2 size={17} aria-hidden />Dùng {parent}</button>}
       {effect.state === 'soon' && (own || scope === 'all') && <button className="btn quiet small" onClick={() => onToggle(false)}>Bỏ hẹn</button>}
       <button className="btn quiet small" aria-expanded={edit} onClick={() => setEdit(!edit)}><Clock size={17} aria-hidden />{effect.state === 'soon' ? 'Đổi giờ' : 'Hẹn giờ'}</button></div>}
-    {!missing && <label className="qt-switch"><input type="checkbox" role="switch" className="switch" aria-label={`Mở bài ${id}`} checked={open} onChange={(e) => onToggle(e.target.checked)} /></label>}
+    {!missing && <label className="qt-switch"><input type="checkbox" role="switch" className="switch" aria-label={`Mở bài ${noOf(id)}`} checked={open} onChange={(e) => onToggle(e.target.checked)} /></label>}
     {edit && !missing && <Schedule id={id} at={effect.at} wasOpen={open} now={now} onClose={() => setEdit(false)} onSave={(at) => { onSchedule(at); setEdit(false); }} />}
     {!missing && overrides.length > 0 && <div className={'qt-over ' + (against.length ? 'warn' : '')}>
       {against.length > 0 && <TriangleAlert size={18} aria-hidden />}
-      <p>{against.length ? `Luật ${scope === 'all' ? 'chung' : 'của lớp'} đang bị đè: ` : 'Có luật riêng, hiện giống luật ' + (scope === 'all' ? 'chung: ' : 'của lớp: ')}
+      <p>{against.length ? (scope === 'all' ? 'Luật chung đang bị đè: ' : 'Luật của lớp đang bị đè: ') : (scope === 'all' ? 'Có luật riêng, hiện giống luật chung: ' : 'Có luật riêng, hiện giống luật của lớp: ')}
         {(against.length ? against : overrides).slice(0, 4).map((o, i) => <span key={o.scope + o.id}>{i > 0 && ', '}<button className="qt-link" onClick={() => onVisit(o.scope, o.id)}>{o.name}</button> ({stateText(o.effect).toLowerCase()})</span>)}
         {(against.length || overrides.length) > 4 && ` và ${(against.length || overrides.length) - 4} luật nữa`}</p>
       {scope === 'all' && <button className="btn quiet small" onClick={onClear}>Xoá luật riêng</button>}
@@ -153,7 +153,7 @@ function Schedule({ id, at, wasOpen, now, onSave, onClose }: { id: number; at: s
   const [err, setErr] = useState('');
   return <form className="qt-schedule" noValidate onSubmit={(e) => { e.preventDefault(); const d = new Date(v);
     if (!v || isNaN(+d)) return setErr('Chọn đủ ngày và giờ.'); if (+d <= Date.now()) return setErr('Giờ này đã qua. Chọn giờ khác, hoặc gạt công tắc để mở ngay.'); onSave(d.toISOString()); }}>
-    <label className="field"><span>Bài {id} tự mở lúc</span><input autoFocus type="datetime-local" className="input" value={v} min={toLocalInput(new Date(now))} max="2099-12-31T23:59" aria-describedby={`sch${id}`} aria-invalid={!!err} onChange={(e) => { setV(e.target.value); setErr(''); }} /></label>
+    <label className="field"><span>Bài {noOf(id)} tự mở lúc</span><input autoFocus type="datetime-local" className="input" value={v} min={toLocalInput(new Date(now))} max="2099-12-31T23:59" aria-describedby={`sch${id}`} aria-invalid={!!err} onChange={(e) => { setV(e.target.value); setErr(''); }} /></label>
     <button className="btn ring small">Lưu giờ mở</button><button type="button" className="btn quiet small" onClick={onClose}>Huỷ</button>
     <p id={`sch${id}`} className={err ? 'bad' : ''} role={err ? 'alert' : undefined}>{err || (wasOpen ? 'Bài đang mở sẽ khoá lại cho tới giờ hẹn.' : 'Tính theo giờ trên máy này.')}</p>
   </form>;

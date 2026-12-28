@@ -219,7 +219,7 @@ export function Game({ data, skin, onFinish }: GameProps) {
       onPointerCancel={() => { touch.current = null; }} />
     <div className="gt-top">
       <div className="gt-hud">
-        <span className="gt-count" aria-label={`Cổng ${ui.i + 1} trên ${items.length}`}>Cổng&nbsp;<b>{ui.i + 1}</b>/{items.length}</span>
+        <span className="gt-count" aria-label={`Cổng ${ui.i + 1} trên ${items.length}`}>Cổng <b>{ui.i + 1}</b>/{items.length}</span>
         <span className="gt-shields" role="img" aria-label={`Còn ${ui.shields} khiên`}>{Array.from({ length: SHIELDS }, (_, k) => <Shield key={k} size={24} className={k < ui.shields ? 'on' : ''} />)}</span>
         <span className="gt-stars" aria-label={`${ui.stars} sao`}><Star size={22} fill="currentColor" /> <b>{ui.stars}</b></span>
       </div>

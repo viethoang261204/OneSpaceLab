@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ChevronLeft } from 'lucide-react';
+import { noOf, partDone } from '../../shared/catalog.ts';
 import type { CourseProgress, LessonProgress, StudentProgress } from '../../shared/types.ts';
 import { useApi } from '../lib/api.ts';
 import { ErrorBox, Loading } from '../ui/kit.tsx';
@@ -18,31 +19,37 @@ export default function Progress() {
     <h1>{p.name}</h1><p>{c.name}. Học lần cuối: {ago(p.lastActive).toLowerCase()}</p></div>
     {p.courses.length > 1 && <label className="td-pick"><span>Khóa</span><select className="input" value={c.id} onChange={(e) => setPick(Number(e.target.value))}>{p.courses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}</header>
     <section className="panel td-top" aria-label="Tổng quan">
-      <div className="td-big"><p><strong>{c.percent}%</strong> khóa học</p><Bar v={c.percent} /><p className="td-soft">{c.done} trên {c.total} phần đã xong. Mỗi bài có 3 phần: ôn tập và 2 bài thực hành.</p></div>
+      <div className="td-big"><p><strong>{c.percent}%</strong> khóa học</p><Bar v={c.percent} /><p className="td-soft">{c.done} trên {c.total} phần đã xong</p></div>
       <dl><div><dt>Bài xong trọn vẹn</dt><dd>{c.lessonsDone}/{c.lessons}</dd></div><div><dt>Điểm trung bình</dt><dd>{c.score ?? '–'}</dd></div><div><dt>7 ngày qua</dt><dd>{c.week ? `+${c.week} phần` : 'Chưa có'}</dd></div><div><dt>Ngày học trong tuần</dt><dd>{p.daysWeek}/7</dd></div></dl>
     </section>
     <section className="panel" aria-labelledby="td-c"><h2 id="td-c">Tiến độ qua 8 tuần</h2><p className="td-soft">{trend(c, who)}</p><Chart c={c} /></section>
-    <section className="panel" aria-labelledby="td-b"><h2 id="td-b">Từng bài</h2><p className="td-soft">{p.gain == null ? 'Làm lại phần ôn tập để thấy điểm lần đầu và lần tốt nhất.' : p.gain > 0 ? `${who} làm lại ôn tập và tăng trung bình ${p.gain} điểm mỗi bài.` : `${who} có làm lại ôn tập, điểm chưa tăng.`}</p>
+    <section className="panel" aria-labelledby="td-b"><h2 id="td-b">Từng bài</h2>{p.gain != null && p.gain > 0 && <p className="td-soft">Làm lại ôn tập tăng trung bình {p.gain} điểm mỗi bài.</p>}
       <ul className="td-list">{p.lessons.filter((l) => l.course === c.id).map((l) => <Row key={l.id} l={l} to={reviewUrl(p.id, l.id)} />)}</ul></section>
   </div>;
 }
 export function Bar({ v }: { v: number }) { return <span className="td-bar" role="img" aria-label={`Tiến độ ${v}%`}><i style={{ width: v + '%' }} /></span>; }
 function trend(c: CourseProgress, who: string) {
-  if (!c.done) return `${who} chưa xong phần nào. Đường này sẽ đi lên sau phần đầu tiên.`;
+  if (!c.done) return `${who} chưa xong phần nào.`;
   if (c.done === c.total) return `${who} đã xong cả khóa.`;
   return c.week ? `${who} xong thêm ${c.week} phần trong 7 ngày qua.` : `${who} chưa xong thêm phần nào trong 7 ngày qua.`;
 }
 const PARTS = [['quiz', 'Ôn tập'], ['th1', 'Thực hành 1'], ['th2', 'Thực hành 2']] as const;
 function Row({ l, to }: { l: LessonProgress; to: string }) {
-  const n = PARTS.filter(([k]) => l[k] != null).length;
-  return <li><Link to={to}><Planet id={l.id} size={44} /><span className="td-name"><b>Bài {l.id}: {l.title}</b><small>{n === 3 ? 'Đã xong' : n ? `Xong ${n}/3 phần` : 'Chưa làm'}</small></span>
-    {PARTS.map(([k, name]) => <span key={k} className={'td-part' + (l[k] == null ? ' no' : '')}><small>{name}</small><b>{l[k] ?? '–'}</b>{k === 'quiz' && l.quizFirst != null && l.quiz! > l.quizFirst && <small>lần đầu {l.quizFirst}</small>}</span>)}
+  const n = PARTS.filter(([k]) => partDone(k, l[k])).length, begun = PARTS.some(([k]) => l[k] != null);
+  return <li><Link to={to}><Planet id={l.id} size={44} /><span className="td-name"><b>Bài {noOf(l.id)}: {l.title}</b><small>{n === 3 ? 'Đã xong' : begun ? `Xong ${n}/3 phần` : 'Chưa làm'}</small></span>
+    {PARTS.map(([k, name]) => <span key={k} className={'td-part' + (l[k] == null ? ' no' : '')}><small>{name}</small><b>{l[k] ?? '–'}</b>{k !== 'quiz' && l[k] != null && !partDone(k, l[k]) && <small>chưa đạt hết</small>}{k === 'quiz' && l.quizFirst != null && l.quiz! > l.quizFirst && <small>lần đầu {l.quizFirst}</small>}</span>)}
     <ArrowRight className="td-go" size={18} aria-hidden /></Link></li>;
 }
 
+/** Xoay ngang máy hoặc kéo cửa sổ thì biểu đồ đổi cỡ theo, chữ không bị thu nhỏ. */
+function useNarrow() {
+  const q = '(max-width: 760px)', [is, set] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return is;
+}
 const H = 230, L = 46, R = 58, T = 22, B = 34;
 function Chart({ c }: { c: CourseProgress }) {
-  const [W] = useState(() => innerWidth <= 760 ? 360 : 720), [on, setOn] = useState<number | null>(null), last = c.weeks.length - 1, x = (i: number) => L + i / last * (W - L - R), y = (v: number) => T + (1 - v / 100) * (H - T - B);
+  const narrow = useNarrow(), W = narrow ? 360 : 720, [on, setOn] = useState<number | null>(null), last = c.weeks.length - 1, x = (i: number) => L + i / last * (W - L - R), y = (v: number) => T + (1 - v / 100) * (H - T - B);
   const day = (i: number) => new Date(Date.now() - (last - i) * 7 * 864e5).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' }), label = (i: number) => i === last ? 'Hôm nay' : day(i);
   const line = c.weeks.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('');
   return <figure className="td-chart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={'Tiến độ theo tuần: ' + c.weeks.map((v, i) => `${label(i)} ${v}%`).join(', ')} onPointerLeave={() => setOn(null)}>
